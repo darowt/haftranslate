@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#2D5A3F"/>
+  <rect x="36" y="36" width="440" height="440" rx="84" fill="none" stroke="#E4EFE7" stroke-opacity="0.35" stroke-width="10"/>
+  <text x="256" y="255" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="148" fill="#FFFDF8" letter-spacing="-4">HAF</text>
+  <text x="256" y="352" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="64" fill="#CBE3D3">Translate</text>
+</svg>

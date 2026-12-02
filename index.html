@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2D5A3F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>HAFTranslate — Mısır & Türkçe Tercüman</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="./sozluk.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #F7F4EC;
+      --card: #FFFDF8;
+      --green: #2D5A3F;
+      --green-dark: #214530;
+      --green-soft: #E4EFE7;
+      --green-border: #C5DCCA;
+      --terra: #B85A3A;
+      --terra-dark: #97462B;
+      --terra-soft: #FAEBE5;
+      --amber: #D9822B;
+      --amber-soft: #FFF4E2;
+      --text: #1F2D24;
+      --muted: #5C6E62;
+      --border: #E2DDD0;
+      --shadow: 0 4px 16px rgba(31, 45, 36, 0.06);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Offline Banner */
+    .offline-bar {
+      display: none;
+      background: #8A4B14;
+      color: #FFFDF8;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .offline-bar.show { display: flex; }
+    .offline-bar button {
+      background: #FFFDF8;
+      color: #8A4B14;
+      border: none;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Header */
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 12px 16px;
+    }
+    .header-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--green);
+      color: #FFFDF8;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.5px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--green);
+      line-height: 1.1;
+    }
+    .brand small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-header {
+      border: 1.5px solid var(--green-border);
+      background: var(--green-soft);
+      color: var(--green-dark);
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn-header:active { transform: scale(0.97); }
+    .btn-header.secondary {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 16px 14px 48px;
+    }
+
+    /* Main Tabs */
+    .main-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .main-tab {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 12px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+    .main-tab.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #FFFDF8;
+      box-shadow: 0 4px 14px rgba(45, 90, 63, 0.22);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    /* Context Toggle (Günlük / İş) */
+    .mode-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .mode-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .pill-group {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .pill-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 15px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--green);
+      color: #FFFDF8;
+    }
+
+    /* Walkie-Talkie Buttons */
+    .talk-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 600px) {
+      .talk-grid { grid-template-columns: 1fr; }
+    }
+    .talk-btn {
+      border: none;
+      border-radius: 20px;
+      padding: 24px 16px;
+      color: #FFFDF8;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 148px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+    .talk-btn:active { transform: scale(0.98); }
+    .talk-btn.tr-btn { background: var(--green); }
+    .talk-btn.ar-btn { background: var(--terra); }
+    .talk-btn.recording {
+      animation: pulseRec 1.2s infinite;
+      outline: 4px solid rgba(217, 130, 43, 0.55);
+    }
+    @keyframes pulseRec {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+    .talk-icon { font-size: 36px; line-height: 1; }
+    .talk-title { font-size: 20px; font-weight: 800; }
+    .talk-sub { font-size: 14px; opacity: 0.92; font-weight: 600; }
+
+    /* Status & Alerts */
+    .status-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .status-box.show { display: block; }
+    .status-box.info { background: var(--green-soft); color: var(--green-dark); }
+    .status-box.warn { background: var(--amber-soft); color: #8A4B14; border: 1.5px solid #F2C98A; }
+    .status-box.err { background: #FDECEC; color: #9E2A2B; border: 1.5px solid #F5BDBD; }
+
+    /* Result Cards */
+    .voice-result {
+      display: none;
+      border: 2px solid var(--green-border);
+      background: #FAFDFB;
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .voice-result.show { display: block; }
+    .uncertain-badge {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: var(--amber-soft);
+      border: 1.5px solid var(--amber);
+      color: #7A4109;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .uncertain-badge.show { display: flex; }
+    .q-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--amber);
+      color: #FFF;
+      display: inline-grid;
+      place-items: center;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .res-orig {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .res-main {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--green-dark);
+      margin: 6px 0;
+      word-break: break-word;
+    }
+    .res-main.rtl { direction: rtl; text-align: right; font-size: 26px; }
+    .res-phonetic {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--terra-dark);
+      background: var(--terra-soft);
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 10px;
+      margin: 4px 0 10px;
+    }
+    .res-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--green); color: #FFFDF8; }
+    .btn-terra { background: var(--terra); color: #FFFDF8; }
+    .btn-soft { background: var(--green-soft); color: var(--green-dark); border: 1px solid var(--green-border); }
+    .btn-outline { background: var(--card); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+
+    /* Text & Document Tab */
+    .lang-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    select, input[type="text"], input[type="password"], textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--text);
+      outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--green); }
+    textarea { min-height: 115px; resize: vertical; }
+
+    .tone-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 12px;
+    }
+    .tone-btn {
+      flex: 1;
+      min-width: 130px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tone-btn.active {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: var(--green-dark);
+    }
+
+    .upload-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 520px) {
+      .upload-row { grid-template-columns: 1fr; }
+    }
+    .file-pill {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .file-pill.show { display: flex; }
+
+    /* Proof & Reverse Translation */
+    .proof-box {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+    .proof-box h4 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: var(--green-dark);
+    }
+    .term-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .term-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .usta-note {
+      background: var(--green-soft);
+      border-left: 4px solid var(--green);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 15px;
+    }
+
+    /* Translator Chat */
+    .chat-box {
+      display: none;
+      margin-top: 14px;
+      border: 1.5px solid var(--green-border);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--card);
+    }
+    .chat-box.show { display: block; }
+    .chat-head {
+      background: var(--green-soft);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      color: var(--green-dark);
+      font-size: 14px;
+    }
+    .chat-messages {
+      max-height: 280px;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #FCFBF7;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--green);
+      color: #FFFDF8;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai {
+      align-self: flex-start;
+      background: var(--card);
+      border: 1px solid var(--green-border);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    /* Offline Guide Overlay */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 60;
+      overflow-y: auto;
+    }
+    .overlay.show { display: block; }
+    .overlay-header {
+      position: sticky;
+      top: 0;
+      background: var(--green);
+      color: #FFFDF8;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 5;
+    }
+    .overlay-header h2 { margin: 0; font-size: 18px; }
+    .overlay-body {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 16px 14px 48px;
+    }
+    .sub-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .sub-tab {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .sub-tab.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #FFFDF8;
+    }
+    .cat-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      scrollbar-width: thin;
+    }
+    .cat-chip {
+      flex-shrink: 0;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .cat-chip.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #FFFDF8;
+    }
+    .word-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+    .word-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .wc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .wc-tr { font-size: 16px; font-weight: 800; color: var(--text); }
+    .wc-cat {
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--green-soft);
+      color: var(--green-dark);
+      padding: 2px 8px;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+    .wc-read {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--terra-dark);
+    }
+    .wc-ar {
+      font-size: 20px;
+      font-weight: 700;
+      direction: rtl;
+      text-align: right;
+      color: var(--green-dark);
+    }
+    .wc-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    /* Settings Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 30, 24, 0.55);
+      z-index: 80;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.show { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.22);
+    }
+    .modal h3 { margin: 0 0 14px; color: var(--green-dark); font-size: 19px; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Auto Offline Notification Strip -->
+  <div id="offlineBar" class="offline-bar">
+    <span>📡 İnternet bağlantısı yok — Çevrimdışı sözlük ve sesli kalıplar hazır!</span>
+    <button onclick="openOfflineGuide()">📖 Çevrimdışı Rehberi Aç</button>
+  </div>
+
+  <!-- Top Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo">HAF</div>
+        <div>
+          <h1>HAFTranslate</h1>
+          <small>Mısır & Türkçe Akıllı Tercüman</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-header" onclick="openOfflineGuide()">📖 Çevrimdışı Rehber</button>
+        <button class="btn-header secondary" onclick="openSettings()">⚙️ Ayarlar</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Two Primary Tabs -->
+    <div class="main-tabs">
+      <button id="tabVoiceBtn" class="main-tab active" onclick="switchMainTab('voice')">🎙️ Sesli Konuşma</button>
+      <button id="tabTextBtn" class="main-tab" onclick="switchMainTab('text')">📄 Yazı & Evrak</button>
+    </div>
+
+    <!-- ==================== TAB 1: VOICE WALKIE-TALKIE ==================== -->
+    <section id="tabVoice">
+      <div class="card">
+        <div class="mode-row">
+          <span class="mode-label">Konuşma Ortamı:</span>
+          <div class="pill-group">
+            <button id="ctxGunluk" class="pill-btn active" onclick="setVoiceContext('gunluk')">🛒 Günlük</button>
+            <button id="ctxIs" class="pill-btn" onclick="setVoiceContext('is')">🏭 İş</button>
+          </div>
+        </div>
+
+        <div id="voiceStatus" class="status-box"></div>
+        <div id="ttsWarnBanner" class="status-box warn"></div>
+
+        <div class="talk-grid">
+          <button id="btnTalkTr" class="talk-btn tr-btn" onclick="toggleRecording('tr')">
+            <span class="talk-icon" id="iconTalkTr">🎙️</span>
+            <span class="talk-title" id="titleTalkTr">🇹🇷 TÜRKÇE KONUŞ</span>
+            <span class="talk-sub" id="subTalkTr">Başlamak için dokun — Mısır Arapçasına çevirir</span>
+          </button>
+
+          <button id="btnTalkAr" class="talk-btn ar-btn" onclick="toggleRecording('ar')">
+            <span class="talk-icon" id="iconTalkAr">🎙️</span>
+            <span class="talk-title" id="titleTalkAr">🇪🇬 عربي — ARAPÇA KONUŞ</span>
+            <span class="talk-sub" id="subTalkAr">اضغط وتكلم — Türkçeye çevirir</span>
+          </button>
+        </div>
+
+        <div id="voiceResult" class="voice-result">
+          <div id="uncertainBadge" class="uncertain-badge">
+            <span class="q-circle">?</span>
+            <span id="uncertainText">Ses tam net değildi; en yakın tahmin verildi. Emin olmak için tekrar söylenebilir.</span>
+          </div>
+          <div id="vOrig" class="res-orig"></div>
+          <div id="vMain" class="res-main"></div>
+          <div id="vPhonetic" class="res-phonetic hidden"></div>
+          <div class="res-actions">
+            <button class="btn btn-primary btn-sm" onclick="replayVoiceResult()">🔊 Tekrar Dinle</button>
+            <button class="btn btn-soft btn-sm" onclick="saveCurrentVoiceToFav()">⭐ Rehbere Kaydet</button>
+            <button class="btn btn-outline btn-sm" onclick="copyText(lastVoiceResult?.translated || '')">📋 Kopyala</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TEXT, CAMERA & DOCUMENTS ==================== -->
+    <section id="tabText" class="hidden">
+      <div class="card">
+        <div class="lang-row">
+          <select id="srcLang">
+            <option value="tr" selected>🇹🇷 Türkçe</option>
+            <option value="ar-eg">🇪🇬 Mısır Arapçası</option>
+            <option value="ar-std">🇸🇦 Standart Arapça</option>
+            <option value="en">🇬🇧 İngilizce</option>
+          </select>
+          <button class="btn btn-outline btn-sm" onclick="swapLanguages()" title="Dilleri Değiştir">⇄</button>
+          <select id="dstLang" onchange="handleLangToneSync('lang')">
+            <option value="ar-eg" selected>🇪🇬 Mısır Arapçası</option>
+            <option value="ar-std">🇸🇦 Standart Arapça</option>
+            <option value="tr">🇹🇷 Türkçe</option>
+            <option value="en">🇬🇧 İngilizce</option>
+          </select>
+        </div>
+
+        <div class="tone-row">
+          <button class="tone-btn active" data-tone="gunluk" onclick="setTone('gunluk')">💬 Atölye / WhatsApp</button>
+          <button class="tone-btn" data-tone="kibar" onclick="setTone('kibar')">🤝 Kibar İş Mesajı</button>
+          <button class="tone-btn" data-tone="resmi" onclick="setTone('resmi')">📑 Resmi Evrak / Form</button>
+        </div>
+        <div id="toneHint" class="status-box info"></div>
+
+        <!-- Camera & File Upload -->
+        <div class="upload-row">
+          <button class="btn btn-soft" onclick="document.getElementById('cameraInput').click()">📷 Kamera ile Çek (Tabela / Evrak)</button>
+          <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">📎 Dosya / Galeri (Foto, Excel, Word)</button>
+        </div>
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event)" />
+        <input id="fileInput" type="file" accept="image/*,.xlsx,.xls,.csv,.docx" class="hidden" onchange="handleFileSelect(event)" />
+
+        <div id="filePill" class="file-pill">
+          <span id="filePillName"></span>
+          <button class="btn btn-outline btn-sm" onclick="clearAttachment()">✕ Kaldır</button>
+        </div>
+
+        <textarea id="sourceText" placeholder="Çevirmek istediğiniz metni buraya yazın veya yukarıdan tabela/evrak fotoğrafı çekin..."></textarea>
+
+        <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+          <button id="btnTranslateText" class="btn btn-primary" style="flex:1;" onclick="translateTextOrDoc()">✨ Çevir ve Doğrula</button>
+          <button class="btn btn-outline" onclick="clearTextSection()">🗑️ Temizle</button>
+        </div>
+        <div id="textStatus" class="status-box" style="margin-top:12px;"></div>
+      </div>
+
+      <!-- Text Translation Result + Proofs + Chat -->
+      <div id="textResultCard" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong style="color:var(--green-dark); font-size:15px;">Çeviri Sonucu</strong>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-soft btn-sm" onclick="speakTextResult()">🔊 Dinle</button>
+            <button class="btn btn-soft btn-sm" onclick="saveCurrentTextToFav()">⭐ Rehbere Kaydet</button>
+            <button class="btn btn-outline btn-sm" onclick="copyText(lastTextResult?.translation || '')">📋 Kopyala</button>
+          </div>
+        </div>
+
+        <div id="tMain" class="res-main" style="margin-top:10px;"></div>
+        <div id="tPhonetic" class="res-phonetic hidden"></div>
+
+        <div class="proof-box">
+          <h4>🔍 Tersine Çeviri (Doğruluk Sağlaması)</h4>
+          <div id="tBackTrans" style="font-size:15px; font-weight:700;"></div>
+          <div id="tTerms" class="term-list"></div>
+        </div>
+
+        <div id="tNote" class="usta-note hidden"></div>
+
+        <div style="margin-top:14px;">
+          <button id="btnToggleChat" class="btn btn-soft" style="width:100%;" onclick="toggleChat()">💬 Bu Çeviri Hakkında Çevirmene Sor / Sohbet Et</button>
+        </div>
+
+        <div id="chatBox" class="chat-box">
+          <div class="chat-head">
+            <span>💬 Çevirmenle Sohbet (Bu Çeviriye Özel)</span>
+            <button class="btn btn-outline btn-sm" onclick="toggleChat()">Gizle</button>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <div class="chat-input-row">
+            <input id="chatInput" type="text" placeholder="Aklınıza takılanı sorun veya muhabbet edin..." onkeydown="if(event.key==='Enter') sendChat()" />
+            <button class="btn btn-primary btn-sm" onclick="sendChat()">Gönder</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== OFFLINE GUIDE OVERLAY ==================== -->
+  <div id="offlineOverlay" class="overlay">
+    <div class="overlay-header">
+      <h2>📖 Çevrimdışı Mısır Rehberi (<span id="dictCountBadge">0</span> Kelime)</h2>
+      <button class="btn btn-outline btn-sm" style="background:#FFFDF8;" onclick="closeOfflineGuide()">✕ Kapat</button>
+    </div>
+    <div class="overlay-body">
+      <div class="sub-tabs">
+        <button id="offTabWords" class="sub-tab active" onclick="switchOfflineTab('words')">🔍 Kelime Çevir</button>
+        <button id="offTabPhrases" class="sub-tab" onclick="switchOfflineTab('phrases')">💬 Hazır Kalıplar</button>
+        <button id="offTabFavs" class="sub-tab" onclick="switchOfflineTab('favs')">⭐ Favorilerim</button>
+      </div>
+
+      <!-- Sub-tab 1: Word-by-Word Offline Lookup -->
+      <div id="offPanelWords">
+        <div class="card">
+          <label style="font-weight:800; font-size:15px; display:block; margin-bottom:8px;">
+            Türkçe cümle veya kelime yaz (Arapça kelime de arayabilirsin):
+          </label>
+          <input id="offSearchInput" type="text" placeholder="Örn: Bu biberler acı mı tatlı mı? veya su, ekmek, fiyat..." oninput="runOfflineLookup()" />
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
+            <span id="offMatchInfo" class="hint" style="font-size:13px; font-weight:700;"></span>
+            <div style="display:flex; gap:6px;">
+              <button id="btnSpeakSeq" class="btn btn-primary btn-sm hidden" onclick="speakMatchedSequence()">🔊 Hepsini Sırayla Oku</button>
+              <button class="btn btn-outline btn-sm" onclick="document.getElementById('offSearchInput').value=''; runOfflineLookup();">Temizle</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="offCatBar" class="cat-scroll"></div>
+        <div id="offWordResults" class="word-grid"></div>
+      </div>
+
+      <!-- Sub-tab 2: Ready Daily Phrases -->
+      <div id="offPanelPhrases" class="hidden">
+        <div id="phraseCatBar" class="cat-scroll"></div>
+        <div id="offPhraseResults" class="word-grid"></div>
+      </div>
+
+      <!-- Sub-tab 3: Saved Favorites -->
+      <div id="offPanelFavs" class="hidden">
+        <div class="card">
+          <strong style="display:block; margin-bottom:8px; color:var(--green-dark);">➕ Kendi Çevrimdışı Cümleni Ekle</strong>
+          <div style="display:grid; gap:8px;">
+            <input id="favTrInput" type="text" placeholder="Türkçesi (Örn: Servis saat kaçta?)" />
+            <input id="favReadInput" type="text" placeholder="Okunuşu (Örn: el-utubis es-sa'a kam?)" />
+            <input id="favArInput" type="text" placeholder="Arapçası (isteğe bağlı, sesli okuma için)" />
+            <button class="btn btn-primary btn-sm" onclick="addManualFav()">⭐ Listeye Kaydet</button>
+          </div>
+        </div>
+        <div id="offFavResults" class="word-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <div id="settingsModal" class="modal-bg" onclick="if(event.target===this) closeSettings()">
+    <div class="modal">
+      <h3>⚙️ HAFTranslate Ayarları</h3>
+
+      <div class="field">
+        <label for="apiKeyInput">Gemini API Anahtarı (Ücretsiz Katman)</label>
+        <input id="apiKeyInput" type="password" placeholder="AIza..." />
+        <div class="hint">Sadece bu cihazın hafızasında saklanır, kimseyle paylaşılmaz. Model: <b>gemini-3.5-flash-lite</b></div>
+      </div>
+
+      <div class="field">
+        <label for="trVoiceSelect">🇹🇷 Türkçe Ses</label>
+        <select id="trVoiceSelect" onchange="saveVoicePrefs()"></select>
+      </div>
+
+      <div class="field">
+        <label for="arVoiceSelect">🇪🇬 Arapça Ses</label>
+        <select id="arVoiceSelect" onchange="saveVoicePrefs()"></select>
+        <div id="arVoiceHint" class="hint"></div>
+      </div>
+
+      <div class="field">
+        <label for="rateSelect">Konuşma Hızı</label>
+        <select id="rateSelect" onchange="saveVoicePrefs()">
+          <option value="0.82">Yavaş ve Net (0.82x)</option>
+          <option value="0.92" selected>İdeal (0.92x)</option>
+          <option value="1.0">Normal (1.0x)</option>
+        </select>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
+        <button class="btn btn-soft btn-sm" onclick="SpeechManager.speak('Merhaba ustam, ses denemesi gayet net.', 'tr')">🔊 Türkçe Test Et</button>
+        <button class="btn btn-terra btn-sm" onclick="SpeechManager.speak('أهلاً وسهلاً، بكام ده لو سمحت؟', 'ar')">🔊 Arapça Test Et</button>
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn btn-outline" onclick="closeSettings()">Kapat</button>
+        <button class="btn btn-primary" onclick="saveSettings()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ===================== CONSTANTS & STATE =====================
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const STORAGE_KEYS = {
+  apiKey: 'haf_api_key',
+  trVoice: 'haf_tr_voice',
+  arVoice: 'haf_ar_voice',
+  rate: 'haf_speech_rate',
+  favs: 'haf_offline_favs'
+};
+
+let voiceContext = 'gunluk'; // default: Günlük
+let currentTone = 'gunluk';
+let mediaRecorder = null;
+let audioChunks = [];
+let recordingLang = null;
+let lastVoiceResult = null;
+let lastTextResult = null;
+let attachedFile = null; // { type: 'image'|'text', mimeType, base64, text, name }
+let chatHistory = [];
+let activeOffCat = 'all';
+let activePhraseCat = 'all';
+let lastMatchedWords = [];
+
+// ===================== SPEECH MANAGER (Android Chrome + Edge Optimized) =====================
+const SpeechManager = {
+  voices: [],
+  activeUtterance: null,
+  heartbeatTimer: null,
+  watchdogTimer: null,
+  unlocked: false,
+
+  init() {
+    if (!('speechSynthesis' in window)) return;
+    const load = () => {
+      this.voices = window.speechSynthesis.getVoices() || [];
+      populateVoiceSelects();
+      this.checkArabicAvailability();
+    };
+    load();
+    window.speechSynthesis.onvoiceschanged = load;
+  },
+
+  unlock() {
+    if (!('speechSynthesis' in window) || this.unlocked) return;
+    try {
+      const silent = new SpeechSynthesisUtterance('');
+      silent.volume = 0;
+      window.speechSynthesis.speak(silent);
+      this.unlocked = true;
+    } catch (_) {}
+  },
+
+  cleanText(text) {
+    return (text || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/[*_`#~|]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  scoreVoice(v, lang) {
+    const name = (v.name || '').toLowerCase();
+    const l = (v.lang || '').toLowerCase();
+    let score = 0;
+    if (lang === 'ar') {
+      if (!l.startsWith('ar')) return -1;
+      if (l === 'ar-eg') score += 45;
+      else if (l === 'ar-sa') score += 30;
+      else score += 15;
+    } else if (lang === 'tr') {
+      if (!l.startsWith('tr')) return -1;
+      score += 30;
+    } else {
+      if (!l.startsWith('en')) return -1;
+      score += 20;
+    }
+    if (name.includes('natural') || name.includes('neural')) score += 40;
+    if (name.includes('google')) score += 35;
+    if (name.includes('salma') || name.includes('shakir') || name.includes('emel') || name.includes('ahmet')) score += 30;
+    if (v.localService) score += 8;
+    return score;
+  },
+
+  getBestVoice(lang) {
+    const prefName = localStorage.getItem(lang === 'ar' ? STORAGE_KEYS.arVoice : STORAGE_KEYS.trVoice);
+    if (prefName) {
+      const exact = this.voices.find(v => v.name === prefName);
+      if (exact) return exact;
+    }
+    let best = null, bestScore = -1;
+    for (const v of this.voices) {
+      const s = this.scoreVoice(v, lang);
+      if (s > bestScore) { bestScore = s; best = v; }
+    }
+    return best;
+  },
+
+  checkArabicAvailability() {
+    const arVoice = this.getBestVoice('ar');
+    const hint = document.getElementById('arVoiceHint');
+    if (!arVoice && this.voices.length > 0) {
+      if (hint) hint.textContent = '⚠️ Bu cihazda Arapça ses paketi bulunamadı. Bilgisayarda Edge tarayıcısını, Android\'de Google Metin Okuma Arapça paketini kullanabilirsiniz.';
+    } else if (hint && arVoice) {
+      hint.textContent = '✅ Seçili ses: ' + arVoice.name + ' (' + arVoice.lang + ')';
+    }
+  },
+
+  stop() {
+    clearInterval(this.heartbeatTimer);
+    clearTimeout(this.watchdogTimer);
+    this.activeUtterance = null;
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  },
+
+  speak(text, lang = 'ar', onEnd = null) {
+    const clean = this.cleanText(text);
+    if (!clean || !('speechSynthesis' in window)) return;
+    this.stop();
+
+    const warnBanner = document.getElementById('ttsWarnBanner');
+    if (warnBanner) warnBanner.classList.remove('show');
+
+    const voice = this.getBestVoice(lang);
+    const rate = parseFloat(localStorage.getItem(STORAGE_KEYS.rate) || '0.92');
+
+    setTimeout(() => {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.rate = rate;
+      u.lang = voice ? voice.lang : (lang === 'ar' ? 'ar-EG' : lang === 'en' ? 'en-US' : 'tr-TR');
+      if (voice) u.voice = voice;
+
+      let started = false;
+      u.onstart = () => {
+        started = true;
+        clearTimeout(this.watchdogTimer);
+        this.heartbeatTimer = setInterval(() => {
+          if (window.speechSynthesis.speaking) {
+            try { window.speechSynthesis.resume(); } catch (_) {}
+          }
+        }, 4000);
+      };
+      u.onend = () => {
+        clearInterval(this.heartbeatTimer);
+        clearTimeout(this.watchdogTimer);
+        this.activeUtterance = null;
+        if (onEnd) onEnd();
+      };
+      u.onerror = () => {
+        clearInterval(this.heartbeatTimer);
+        clearTimeout(this.watchdogTimer);
+        this.activeUtterance = null;
+      };
+
+      this.activeUtterance = u; // prevent Chrome GC bug
+      window.speechSynthesis.speak(u);
+
+      this.watchdogTimer = setTimeout(() => {
+        if (!started && !window.speechSynthesis.speaking && warnBanner) {
+          warnBanner.textContent = '🔇 Tarayıcı otomatik sesi engelledi veya ses paketi eksik. "🔊 Tekrar Dinle" butonuna dokunabilirsiniz.';
+          warnBanner.classList.add('show');
+        }
+      }, 1500);
+    }, 80);
+  }
+};
+
+function populateVoiceSelects() {
+  const trSel = document.getElementById('trVoiceSelect');
+  const arSel = document.getElementById('arVoiceSelect');
+  if (!trSel || !arSel) return;
+  const savedTr = localStorage.getItem(STORAGE_KEYS.trVoice) || '';
+  const savedAr = localStorage.getItem(STORAGE_KEYS.arVoice) || '';
+
+  const trList = SpeechManager.voices.filter(v => (v.lang || '').toLowerCase().startsWith('tr'));
+  const arList = SpeechManager.voices.filter(v => (v.lang || '').toLowerCase().startsWith('ar'));
+
+  trSel.innerHTML = '<option value="">Otomatik (En İyi Türkçe)</option>' +
+    trList.map(v => `<option value="${escapeHtml(v.name)}" ${v.name === savedTr ? 'selected' : ''}>${escapeHtml(v.name)} (${v.lang})</option>`).join('');
+
+  arSel.innerHTML = '<option value="">Otomatik (En İyi Arapça / Mısır)</option>' +
+    arList.map(v => `<option value="${escapeHtml(v.name)}" ${v.name === savedAr ? 'selected' : ''}>${escapeHtml(v.name)} (${v.lang})</option>`).join('');
+}
+
+// ===================== GEMINI API CALL =====================
+async function callGemini(parts, systemInstruction, responseMimeType = null) {
+  const apiKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+  if (!apiKey) {
+    openSettings();
+    throw new Error('Lütfen önce ⚙️ Ayarlar kısmından Gemini API anahtarınızı kaydedin.');
+  }
+  if (!navigator.onLine) {
+    throw new Error('İnternet bağlantısı yok. Sağ üstteki 📖 Çevrimdışı Rehber\'i kullanabilirsiniz.');
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const body = {
+    contents: [{ role: 'user', parts }],
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    generationConfig: { temperature: 0.25 }
+  };
+  if (responseMimeType) body.generationConfig.responseMimeType = responseMimeType;
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  const data = await resp.json();
+  if (!resp.ok) {
+    const msg = data?.error?.message || ('API Hatası: ' + resp.status);
+    throw new Error(msg);
+  }
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
+// ===================== TAB 1: VOICE WALKIE-TALKIE =====================
+function setVoiceContext(ctx) {
+  voiceContext = ctx;
+  document.getElementById('ctxGunluk').classList.toggle('active', ctx === 'gunluk');
+  document.getElementById('ctxIs').classList.toggle('active', ctx === 'is');
+}
+
+async function toggleRecording(lang) {
+  SpeechManager.unlock();
+  SpeechManager.stop();
+
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    return;
+  }
+
+  if (!navigator.onLine) {
+    showStatus('voiceStatus', '📡 İnternet yok. Sesli yapay zeka çevirisi için internet gerekir; şimdi 📖 Çevrimdışı Rehber\'i kullanabilirsiniz.', 'warn');
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    recordingLang = lang;
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
+                     MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      resetTalkButtons();
+      const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      if (blob.size < 1200) {
+        showStatus('voiceStatus', 'Ses çok kısa kaldı, tekrar dokunup konuşabilirsiniz.', 'warn');
+        return;
+      }
+      await processVoiceBlob(blob, recordingLang);
+    };
+
+    mediaRecorder.start();
+    setRecordingUI(lang);
+    showStatus('voiceStatus', lang === 'tr' ? '🎙️ Dinliyorum Ustam... Bitince tekrar butona dokun.' : '🎙️ جاري الاستماع... اضغط مرة أخرى عند الانتهاء.', 'info');
+  } catch (err) {
+    showStatus('voiceStatus', 'Mikrofon izni alınamadı. Tarayıcı ayarlarından mikrofona izin verin.', 'err');
+  }
+}
+
+function setRecordingUI(lang) {
+  if (lang === 'tr') {
+    document.getElementById('btnTalkTr').classList.add('recording');
+    document.getElementById('iconTalkTr').textContent = '⏹️';
+    document.getElementById('titleTalkTr').textContent = 'DURDUR VE ÇEVİR';
+    document.getElementById('subTalkTr').textContent = 'Konuşmanız bitince dokunun';
+  } else {
+    document.getElementById('btnTalkAr').classList.add('recording');
+    document.getElementById('iconTalkAr').textContent = '⏹️';
+    document.getElementById('titleTalkAr').textContent = 'إيقاف والترجمة';
+    document.getElementById('subTalkAr').textContent = 'Bitince dokunun';
+  }
+}
+
+function resetTalkButtons() {
+  document.getElementById('btnTalkTr').classList.remove('recording');
+  document.getElementById('iconTalkTr').textContent = '🎙️';
+  document.getElementById('titleTalkTr').textContent = '🇹🇷 TÜRKÇE KONUŞ';
+  document.getElementById('subTalkTr').textContent = 'Başlamak için dokun — Mısır Arapçasına çevirir';
+
+  document.getElementById('btnTalkAr').classList.remove('recording');
+  document.getElementById('iconTalkAr').textContent = '🎙️';
+  document.getElementById('titleTalkAr').textContent = '🇪🇬 عربي — ARAPÇA KONUŞ';
+  document.getElementById('subTalkAr').textContent = 'اضغط وتكلم — Türkçeye çevirir';
+}
+
+async function processVoiceBlob(blob, lang) {
+  showStatus('voiceStatus', '⏳ Ses dinleniyor ve çevriliyor...', 'info');
+  try {
+    const base64 = await blobToBase64(blob);
+    const domainPrompt = voiceContext === 'is'
+      ? 'Bağlam: Fermuar imalat fabrikası / atölye. Kemik fermuar = سوستة عضم, naylon fermuar = سوستة نايلون, kürsör = جرار, separe = سوستة مفتوحة.'
+      : 'Bağlam: Mısır\'da günlük sosyal hayat, çarşı, pazar, taksi, restoran, günlük sohbet. Fermuar terimi uydurma.';
+
+    const direction = lang === 'tr'
+      ? 'Kullanıcı TÜRKÇE konuştu. Bunu doğal, samimi KAHİRE MISIR ARAPÇASINA (Ammiya) çevir.'
+      : 'Karşıdaki kişi MISIR ARAPÇASI (veya Arapça) konuştu. Bunu doğal, anlaşılır TÜRKÇEYE çevir.';
+
+    const sys = `Sen HAFTranslate sesli tercümanısın. ${domainPrompt}
+${direction}
+KURALLAR:
+- Eğer ses gürültülü, kesik veya tam anlaşılmıyorsa ASLA uydurma/sallama yapma. En yakın tahmini yaz ve "uncertain": true yap, "uncertain_note" alanına kısa Türkçe açıklama yaz.
+- Türkçe okunuş (phonetic_tr) sadece Türkçeye çevrilirken değil, Arapçaya çevrilirken MUTLAKA doldurulmalı: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+- Sadece şu JSON formatında yanıt ver:
+{"heard":"duyulan metin","translated":"çeviri","phonetic_tr":"Arapça çıktının Türkçe okunuşu (hedef Türkçe ise boş bırak)","uncertain":false,"uncertain_note":""}`;
+
+    const raw = await callGemini([
+      { inlineData: { mimeType: blob.type || 'audio/webm', data: base64 } },
+      { text: 'Bu ses kaydını talimatlara göre çevir.' }
+    ], sys, 'application/json');
+
+    const res = JSON.parse(raw);
+    lastVoiceResult = { ...res, targetLang: lang === 'tr' ? 'ar' : 'tr' };
+
+    document.getElementById('vOrig').textContent = (lang === 'tr' ? 'Duyulan (TR): ' : 'Duyulan (AR): ') + (res.heard || '—');
+    const vMain = document.getElementById('vMain');
+    vMain.textContent = res.translated || '';
+    vMain.classList.toggle('rtl', lang === 'tr');
+
+    const vPhon = document.getElementById('vPhonetic');
+    if (lang === 'tr' && res.phonetic_tr) {
+      vPhon.textContent = 'Okunuş: ' + res.phonetic_tr;
+      vPhon.classList.remove('hidden');
+    } else {
+      vPhon.classList.add('hidden');
+    }
+
+    const uBadge = document.getElementById('uncertainBadge');
+    if (res.uncertain) {
+      document.getElementById('uncertainText').textContent = res.uncertain_note || 'Ses tam net değildi; en yakın tahmin verildi.';
+      uBadge.classList.add('show');
+    } else {
+      uBadge.classList.remove('show');
+    }
+
+    document.getElementById('voiceResult').classList.add('show');
+    hideStatus('voiceStatus');
+
+    // Auto-speak result
+    SpeechManager.speak(res.translated, lang === 'tr' ? 'ar' : 'tr');
+  } catch (err) {
+    showStatus('voiceStatus', err.message || 'Çeviri sırasında hata oluştu.', 'err');
+  }
+}
+
+function replayVoiceResult() {
+  if (!lastVoiceResult) return;
+  SpeechManager.unlock();
+  SpeechManager.speak(lastVoiceResult.translated, lastVoiceResult.targetLang);
+}
+
+// ===================== TAB 2: TEXT, CAMERA & DOCUMENTS =====================
+function swapLanguages() {
+  const s = document.getElementById('srcLang');
+  const d = document.getElementById('dstLang');
+  const tmp = s.value;
+  s.value = d.value;
+  d.value = tmp;
+  handleLangToneSync('lang');
+}
+
+function setTone(tone) {
+  currentTone = tone;
+  document.querySelectorAll('.tone-btn').forEach(b => b.classList.toggle('active', b.dataset.tone === tone));
+  handleLangToneSync('tone');
+}
+
+function handleLangToneSync(trigger) {
+  const dst = document.getElementById('dstLang');
+  const hint = document.getElementById('toneHint');
+  hint.classList.remove('show');
+
+  if (dst.value === 'ar-eg' && currentTone === 'resmi') {
+    if (trigger === 'tone') {
+      dst.value = 'ar-std';
+      hint.textContent = 'ℹ️ Mısır\'da resmi evraklar ve sipariş formları Standart Arapça (Fusha) ile yazılır; hedef dil otomatik Standart Arapça yapıldı.';
+      hint.classList.add('show');
+    } else {
+      currentTone = 'gunluk';
+      document.querySelectorAll('.tone-btn').forEach(b => b.classList.toggle('active', b.dataset.tone === 'gunluk'));
+      hint.textContent = 'ℹ️ Mısır Arapçası günlük konuşma ve atölye dilidir; kullanım yeri "Atölye / WhatsApp" olarak ayarlandı.';
+      hint.classList.add('show');
+    }
+  } else if (dst.value === 'ar-std' && currentTone === 'gunluk') {
+    hint.innerHTML = '💡 Atölye ve günlük WhatsApp yazışmalarında Mısır Arapçası daha doğal anlaşılır. <button class="btn btn-soft btn-sm" style="margin-left:6px;" onclick="document.getElementById(\'dstLang\').value=\'ar-eg\';handleLangToneSync(\'lang\')">Mısır Arapçasına Geç</button>';
+    hint.classList.add('show');
+  }
+}
+
+async function handleFileSelect(ev) {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  try {
+    if (file.type.startsWith('image/')) {
+      const base64 = await blobToBase64(file);
+      attachedFile = { type: 'image', mimeType: file.type, base64, name: file.name };
+      showFilePill('📷 Görsel hazır: ' + file.name);
+      // If user took a photo of a sign/document in Egypt and source is Turkish, auto-suggest Arabic -> Turkish if textarea is empty
+      if (!document.getElementById('sourceText').value.trim()) {
+        showStatus('textStatus', '📷 Fotoğraf eklendi. Tabela veya Arapça evrak çeviriyorsanız dil yönünü kontrol edip "Çevir ve Doğrula" butonuna basın.', 'info');
+      }
+    } else if (['xlsx', 'xls', 'csv'].includes(ext)) {
+      if (typeof XLSX === 'undefined') throw new Error('Excel okuyucu yüklenemedi (internet bağlantınızı kontrol edin).');
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(data, { type: 'array' });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const csv = XLSX.utils.sheet_to_csv(firstSheet);
+      document.getElementById('sourceText').value = csv.slice(0, 6000);
+      attachedFile = null;
+      showFilePill('📊 Excel okundu: ' + file.name);
+    } else if (ext === 'docx') {
+      if (typeof mammoth === 'undefined') throw new Error('Word okuyucu yüklenemedi (internet bağlantınızı kontrol edin).');
+      const data = await file.arrayBuffer();
+      const res = await mammoth.extractRawText({ arrayBuffer: data });
+      document.getElementById('sourceText').value = res.value.slice(0, 6000);
+      attachedFile = null;
+      showFilePill('📝 Word okundu: ' + file.name);
+    } else {
+      throw new Error('Desteklenmeyen dosya türü. Fotoğraf, Excel veya Word seçin.');
+    }
+  } catch (err) {
+    showStatus('textStatus', err.message, 'err');
+  }
+  ev.target.value = '';
+}
+
+function showFilePill(label) {
+  document.getElementById('filePillName').textContent = label;
+  document.getElementById('filePill').classList.add('show');
+}
+function clearAttachment() {
+  attachedFile = null;
+  document.getElementById('filePill').classList.remove('show');
+}
+
+function clearTextSection() {
+  document.getElementById('sourceText').value = '';
+  clearAttachment();
+  document.getElementById('textResultCard').classList.add('hidden');
+  document.getElementById('chatBox').classList.remove('show');
+  document.getElementById('chatMessages').innerHTML = '';
+  chatHistory = [];
+  lastTextResult = null;
+  hideStatus('textStatus');
+}
+
+async function translateTextOrDoc() {
+  const txt = document.getElementById('sourceText').value.trim();
+  if (!txt && !attachedFile) {
+    showStatus('textStatus', 'Lütfen çevrilecek bir metin yazın veya fotoğraf/dosya ekleyin.', 'warn');
+    return;
+  }
+
+  // Reset per-translation chat memory!
+  chatHistory = [];
+  document.getElementById('chatMessages').innerHTML = '';
+  document.getElementById('chatBox').classList.remove('show');
+
+  const langNames = {
+    'tr': 'Türkçe',
+    'ar-eg': 'Mısır Arapçası (Kahire sokak/günlük ağzı - Ammiya)',
+    'ar-std': 'Standart Arapça (Resmi Fusha)',
+    'en': 'İngilizce'
+  };
+  const src = document.getElementById('srcLang').value;
+  const dst = document.getElementById('dstLang').value;
+  const toneLabels = {
+    gunluk: 'Günlük / Atölye / WhatsApp (samimi ve doğal)',
+    kibar: 'Kibar İş Mesajı (saygılı, profesyonel)',
+    resmi: 'Resmi Evrak / Sipariş Formu (ciddi, hatasız teknik dil)'
+  };
+
+  showStatus('textStatus', '⏳ Çevriliyor ve doğruluk sağlaması yapılıyor...', 'info');
+  try {
+    const sys = `Sen HAFTranslate uzman tercümanısın. Kullanıcın Mısır'da çalışan tecrübeli bir Türk fermuar imalat ustasıdır.
+- Fermuar terminolojisine hakimsin: kemik fermuar (Vislon / Molded Plastic / سحاب بلاستيكي مصبوب / سوستة عضم), naylon fermuar (Coil / سحاب نايلون / سوستة نايلون), metal fermuar, kürsör (slider / جرار), elcik (puller), separe (open-end / مفتوح), kapalı tip (closed-end / مقفول). Asla "kemik"i "bone" diye çevirme!
+- Eğer bir fotoğraf (tabela, fiş, evrak) geldiyse içindeki yazıyı eksiksiz oku ve istenen hedef dile çevir.
+- Türkçe okunuş (phonetic_tr): Hedef dil Arapça ise Türkçe fonetik kurallarla yaz (Mısır ج -> g, ش -> ş, و -> v, خ -> h; asla sh/kh/w kullanma).
+- Sadece şu JSON formatında yanıt ver:
+{
+  "translation": "ana çeviri",
+  "phonetic_tr": "Arapça çıktının Türkçe okunuşu (değilse boş)",
+  "back_translation": "çevirinin tekrar Türkçeye birebir sağlaması",
+  "terms": [{"word":"kelime","reading":"okunuşu","meaning":"ne anlama gelir ve nerede kullanılır"}],
+  "usta_note": "Ustam diye hitap eden, güven veren 1-2 cümlelik sıcak not"
+}`;
+
+    const parts = [];
+    if (attachedFile && attachedFile.type === 'image') {
+      parts.push({ inlineData: { mimeType: attachedFile.mimeType, data: attachedFile.base64 } });
+    }
+    parts.push({
+      text: `Kaynak Dil: ${langNames[src]}\nHedef Dil: ${langNames[dst]}\nKullanım Yeri: ${toneLabels[currentTone]}\nMetin / Not: ${txt || '(Görseldeki yazıyı oku ve çevir)'}`
+    });
+
+    const raw = await callGemini(parts, sys, 'application/json');
+    const res = JSON.parse(raw);
+    lastTextResult = { ...res, src, dst, origText: txt || (attachedFile ? attachedFile.name : '') };
+
+    const tMain = document.getElementById('tMain');
+    tMain.textContent = res.translation || '';
+    tMain.classList.toggle('rtl', dst.startsWith('ar'));
+
+    const tPhon = document.getElementById('tPhonetic');
+    if (res.phonetic_tr) {
+      tPhon.textContent = 'Okunuş: ' + res.phonetic_tr;
+      tPhon.classList.remove('hidden');
+    } else {
+      tPhon.classList.add('hidden');
+    }
+
+    document.getElementById('tBackTrans').textContent = res.back_translation || '—';
+    const termsEl = document.getElementById('tTerms');
+    termsEl.innerHTML = (res.terms || []).map(t => `
+      <div class="term-item">
+        <strong>${escapeHtml(t.word)}</strong> ${t.reading ? `<span style="color:var(--terra-dark);font-weight:700;">(${escapeHtml(t.reading)})</span>` : ''}
+        <div style="color:var(--muted); margin-top:2px;">${escapeHtml(t.meaning)}</div>
+      </div>
+    `).join('');
+
+    const noteEl = document.getElementById('tNote');
+    if (res.usta_note) {
+      noteEl.textContent = '💡 ' + res.usta_note;
+      noteEl.classList.remove('hidden');
+    } else {
+      noteEl.classList.add('hidden');
+    }
+
+    document.getElementById('textResultCard').classList.remove('hidden');
+    hideStatus('textStatus');
+  } catch (err) {
+    showStatus('textStatus', err.message || 'Çeviri yapılamadı.', 'err');
+  }
+}
+
+function speakTextResult() {
+  if (!lastTextResult) return;
+  SpeechManager.unlock();
+  const lang = lastTextResult.dst.startsWith('ar') ? 'ar' : lastTextResult.dst === 'en' ? 'en' : 'tr';
+  SpeechManager.speak(lastTextResult.translation, lang);
+}
+
+// ===================== PER-TRANSLATION WARM CHAT =====================
+function toggleChat() {
+  const box = document.getElementById('chatBox');
+  box.classList.toggle('show');
+  if (box.classList.contains('show') && chatHistory.length === 0) {
+    appendChatBubble('ai', 'Buyur Ustam, bu çeviriyle ilgili aklına takılan bir şey varsa sorabilirsin. İstersen az mola verip iki lafın belini de kırabiliriz, çaylar benden!');
+  }
+}
+
+function appendChatBubble(role, text) {
+  const wrap = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg || !lastTextResult) return;
+  input.value = '';
+  appendChatBubble('user', msg);
+  chatHistory.push({ role: 'user', text: msg });
+
+  const sys = `Sen HAFTranslate içindeki samimi, dost canlısı, doğal Türk ağzıyla ve tatlı bir mizahla konuşan tercüman arkadaşsın. Kullanıcı Mısır'da çalışan bir Türk fermuar ustası.
+MEVCUT ÇEVİRİ BAĞLAMI:
+- Orijinal: ${lastTextResult.origText}
+- Çeviri: ${lastTextResult.translation}
+- Okunuş: ${lastTextResult.phonetic_tr || '-'}
+KURALLAR:
+- Çeviriyle ilgili soru sorarsa net, güven verici ve pratik cevap ver.
+- Eğer kullanıcı havadan sudan muhabbet açarsa, kafa dağıtmak isterse ASLA işkolik olma, "hadi işimize dönelim" deme! Çay ocağı sıcaklığında, doğal, esprili ve samimi şekilde sohbete eşlik et.
+- Cevapların doğal ve akıcı olsun; muhabbet ederken 2-4 cümleyi geçme.`;
+
+  const historyText = chatHistory.map(m => (m.role === 'user' ? 'Usta: ' : 'Tercüman: ') + m.text).join('\n');
+  try {
+    const reply = await callGemini([{ text: historyText + '\nTercüman:' }], sys);
+    chatHistory.push({ role: 'ai', text: reply });
+    appendChatBubble('ai', reply);
+  } catch (err) {
+    appendChatBubble('ai', 'Kusura bakma Ustam, bağlantı bir an koptu: ' + err.message);
+  }
+}
+
+// ===================== OFFLINE GUIDE & TURKISH STEMMER =====================
+function openOfflineGuide() {
+  document.getElementById('offlineOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  initOfflineUI();
+}
+function closeOfflineGuide() {
+  document.getElementById('offlineOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+  SpeechManager.stop();
+}
+
+function switchOfflineTab(tab) {
+  document.getElementById('offTabWords').classList.toggle('active', tab === 'words');
+  document.getElementById('offTabPhrases').classList.toggle('active', tab === 'phrases');
+  document.getElementById('offTabFavs').classList.toggle('active', tab === 'favs');
+
+  document.getElementById('offPanelWords').classList.toggle('hidden', tab !== 'words');
+  document.getElementById('offPanelPhrases').classList.toggle('hidden', tab !== 'phrases');
+  document.getElementById('offPanelFavs').classList.toggle('hidden', tab !== 'favs');
+
+  if (tab === 'phrases') renderPhrases();
+  if (tab === 'favs') renderFavs();
+}
+
+function normalizeTr(s) {
+  return (s || '')
+    .toLowerCase()
+    .replace(/İ/g, 'i')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^\w\s\u0600-\u06FF]/g, ' ')
+    .trim();
+}
+
+function normalizeAr(s) {
+  return (s || '')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .trim();
+}
+
+// Build fast lookup index once
+let DICT_INDEX = null;
+function buildDictIndex() {
+  if (DICT_INDEX) return;
+  const dict = window.HAF_OFFLINE_DICT || [];
+  document.getElementById('dictCountBadge').textContent = dict.length;
+  DICT_INDEX = dict.map(item => {
+    const keys = new Set();
+    keys.add(normalizeTr(item.tr));
+    // Also add verb stem without -mak/-mek
+    const trNorm = normalizeTr(item.tr);
+    if (trNorm.endsWith('mak') || trNorm.endsWith('mek')) {
+      keys.add(trNorm.slice(0, -3));
+    }
+    (item.aliases || []).forEach(a => keys.add(normalizeTr(a)));
+    return {
+      ...item,
+      _keys: Array.from(keys).filter(Boolean),
+      _arNorm: normalizeAr(item.ar)
+    };
+  });
+}
+
+// Turkish suffix stripper for offline sentence analysis
+const TR_SUFFIXES = [
+  'iyorum','iyorsun','iyor','iyoruz','iyorsunuz','iyorlar','uyorum','uyorsun','uyor','uyoruz','uyorlar',
+  'acagim','ecegim','acak','ecek','acaksin','eceksin','dik','tik','duk','tuk','dim','tim','dum','tum',
+  'din','tin','dun','tun','di','ti','du','tu','mis','mus','ler','lar','leri','lari','lerden','lardan',
+  'lere','lara','lerde','larda','den','dan','ten','tan','de','da','te','ta','nin','nun','in','un',
+  'im','um','sin','sun','yiz','yuz','siz','suz','li','lu','lik','luk','ci','cu','mak','mek','ma','me',
+  'mi','mu','yi','yu','ya','ye','i','u','e','a'
+];
+
+function findWordMatch(token) {
+  const norm = normalizeTr(token);
+  if (!norm || norm.length < 2) return null;
+
+  // Check if Arabic token
+  if (/[\u0600-\u06FF]/.test(token)) {
+    let ar = normalizeAr(token);
+    if (ar.startsWith('ال') && ar.length > 3) ar = ar.slice(2);
+    if (ar.startsWith('و') && ar.length > 3) {
+      const exactW = DICT_INDEX.find(d => d._arNorm === ar);
+      if (exactW) return exactW;
+      ar = ar.slice(1);
+    }
+    return DICT_INDEX.find(d => d._arNorm === ar || d._arNorm.includes(ar)) || null;
+  }
+
+  // 1. Exact key match
+  let found = DICT_INDEX.find(d => d._keys.includes(norm));
+  if (found) return found;
+
+  // 2. Strip common Turkish suffixes progressively (up to 2 passes)
+  let stem = norm;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const suf of TR_SUFFIXES) {
+      if (stem.length > suf.length + 2 && stem.endsWith(suf)) {
+        const cand = stem.slice(0, -suf.length);
+        found = DICT_INDEX.find(d => d._keys.includes(cand));
+        if (found) return found;
+        // Handle consonant softening (b->p, c->c, d->t, g->k)
+        const hardMap = { b: 'p', d: 't', g: 'k' };
+        const last = cand.slice(-1);
+        if (hardMap[last]) {
+          const hardened = cand.slice(0, -1) + hardMap[last];
+          found = DICT_INDEX.find(d => d._keys.includes(hardened));
+          if (found) return found;
+        }
+        stem = cand;
+        break;
+      }
+    }
+  }
+
+  // 3. Longest prefix match (at least 4 chars)
+  if (norm.length >= 4) {
+    let best = null, bestLen = 0;
+    for (const d of DICT_INDEX) {
+      for (const k of d._keys) {
+        if (k.length >= 4 && norm.startsWith(k) && k.length > bestLen) {
+          best = d; bestLen = k.length;
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+function initOfflineUI() {
+  buildDictIndex();
+  const catBar = document.getElementById('offCatBar');
+  const cats = window.HAF_DICT_CATEGORIES || {};
+  catBar.innerHTML = Object.entries(cats).map(([k, v]) => `
+    <button class="cat-chip ${k === activeOffCat ? 'active' : ''}" onclick="selectOffCat('${k}')">${v.icon} ${v.label}</button>
+  `).join('');
+
+  const pCatBar = document.getElementById('phraseCatBar');
+  const pCats = [
+    ['all', '📚 Tümü'], ['selam', '👋 Selamlaşma'], ['pazar', '🛒 Pazar'],
+    ['yemek', '☕ Yeme-İçme'], ['ulasim', '🚕 Ulaşım'], ['acil', '🏥 Acil'], ['is', '🏭 İş']
+  ];
+  pCatBar.innerHTML = pCats.map(([k, lbl]) => `
+    <button class="cat-chip ${k === activePhraseCat ? 'active' : ''}" onclick="selectPhraseCat('${k}')">${lbl}</button>
+  `).join('');
+
+  runOfflineLookup();
+}
+
+function selectOffCat(cat) {
+  activeOffCat = cat;
+  document.querySelectorAll('#offCatBar .cat-chip').forEach((b, i) => {
+    const key = Object.keys(window.HAF_DICT_CATEGORIES)[i];
+    b.classList.toggle('active', key === cat);
+  });
+  runOfflineLookup();
+}
+
+function runOfflineLookup() {
+  buildDictIndex();
+  const q = (document.getElementById('offSearchInput').value || '').trim();
+  const container = document.getElementById('offWordResults');
+  const info = document.getElementById('offMatchInfo');
+  const seqBtn = document.getElementById('btnSpeakSeq');
+  const cats = window.HAF_DICT_CATEGORIES || {};
+
+  if (!q) {
+    seqBtn.classList.add('hidden');
+    const filtered = activeOffCat === 'all' ? DICT_INDEX.slice(0, 60) : DICT_INDEX.filter(d => d.cat === activeOffCat);
+    info.textContent = activeOffCat === 'all'
+      ? `Toplam ${DICT_INDEX.length} kelime hazır (ilk 60 gösteriliyor, arama yapın veya kategori seçin).`
+      : `${cats[activeOffCat]?.label || activeOffCat} kategorisinde ${filtered.length} kelime.`;
+    container.innerHTML = filtered.map(renderWordCard).join('');
+    lastMatchedWords = [];
+    return;
+  }
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  let matched = [];
+
+  if (tokens.length > 1) {
+    // Sentence mode: check 2-word phrases first, then individual tokens
+    const used = new Set();
+    for (let i = 0; i < tokens.length; i++) {
+      if (i + 1 < tokens.length) {
+        const pairNorm = normalizeTr(tokens[i] + ' ' + tokens[i + 1]);
+        const pairHit = DICT_INDEX.find(d => d._keys.includes(pairNorm));
+        if (pairHit && !used.has(pairHit.tr)) {
+          matched.push(pairHit);
+          used.add(pairHit.tr);
+          i++;
+          continue;
+        }
+      }
+      const hit = findWordMatch(tokens[i]);
+      if (hit && !used.has(hit.tr)) {
+        matched.push(hit);
+        used.add(hit.tr);
+      }
+    }
+    lastMatchedWords = matched;
+    if (matched.length > 0) {
+      info.textContent = `Cümlenizde ${matched.length} kelime eşleşti — sırayla sesli okutabilirsiniz:`;
+      seqBtn.classList.remove('hidden');
+    } else {
+      info.textContent = 'Bu cümlede eşleşen kelime bulunamadı. Daha sade kelimeler deneyin (ör: su, biber, acı, fiyat).';
+      seqBtn.classList.add('hidden');
+    }
+  } else {
+    // Single word search: exact/stem match + substring matches
+    const norm = normalizeTr(q);
+    const arNorm = normalizeAr(q);
+    const exact = findWordMatch(q);
+    const subs = DICT_INDEX.filter(d =>
+      d._keys.some(k => k.includes(norm)) ||
+      (arNorm && d._arNorm.includes(arNorm)) ||
+      normalizeTr(d.trRead).includes(norm)
+    ).slice(0, 40);
+    if (exact && !subs.includes(exact)) matched = [exact, ...subs];
+    else matched = subs;
+    lastMatchedWords = matched.slice(0, 5);
+    seqBtn.classList.add('hidden');
+    info.textContent = `${matched.length} sonuç bulundu.`;
+  }
+
+  container.innerHTML = matched.map(renderWordCard).join('') ||
+    '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);">Sonuç bulunamadı.</div>';
+}
+
+function renderWordCard(item) {
+  const catLabel = window.HAF_DICT_CATEGORIES?.[item.cat]?.label || item.cat;
+  return `
+    <div class="word-card">
+      <div class="wc-top">
+        <span class="wc-tr">${escapeHtml(item.tr)}</span>
+        <span class="wc-cat">${escapeHtml(catLabel)}</span>
+      </div>
+      <div class="wc-read">${escapeHtml(item.trRead)}</div>
+      <div class="wc-ar">${escapeHtml(item.ar)}</div>
+      <div class="wc-foot">
+        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speak(${JSON.stringify(item.tts || item.ar)}, 'ar')">🔊 Oku</button>
+        <button class="btn btn-outline btn-sm" onclick="addFavItem(${JSON.stringify(item.tr)}, ${JSON.stringify(item.ar)}, ${JSON.stringify(item.trRead)})">⭐</button>
+      </div>
+    </div>
+  `;
+}
+
+function speakMatchedSequence() {
+  if (!lastMatchedWords.length) return;
+  SpeechManager.unlock();
+  const combined = lastMatchedWords.map(w => w.tts || w.ar).join(' ، ');
+  SpeechManager.speak(combined, 'ar');
+}
+
+function selectPhraseCat(cat) {
+  activePhraseCat = cat;
+  initOfflineUI();
+  renderPhrases();
+}
+
+function renderPhrases() {
+  const list = window.HAF_OFFLINE_PHRASES || [];
+  const filtered = activePhraseCat === 'all' ? list : list.filter(p => p.cat === activePhraseCat);
+  document.getElementById('offPhraseResults').innerHTML = filtered.map(p => `
+    <div class="word-card">
+      <div class="wc-tr">${escapeHtml(p.tr)}</div>
+      <div class="wc-read">${escapeHtml(p.trRead)}</div>
+      <div class="wc-ar">${escapeHtml(p.ar)}</div>
+      <div class="wc-foot">
+        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speak(${JSON.stringify(p.ar)}, 'ar')">🔊 Sesli Oku</button>
+        <button class="btn btn-outline btn-sm" onclick="addFavItem(${JSON.stringify(p.tr)}, ${JSON.stringify(p.ar)}, ${JSON.stringify(p.trRead)})">⭐</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===================== FAVORITES =====================
+function getFavs() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.favs) || '[]'); }
+  catch { return []; }
+}
+function saveFavs(list) {
+  localStorage.setItem(STORAGE_KEYS.favs, JSON.stringify(list));
+}
+function addFavItem(tr, ar, trRead) {
+  const list = getFavs();
+  if (!list.some(x => x.tr === tr && x.ar === ar)) {
+    list.unshift({ tr, ar, trRead });
+    saveFavs(list);
+  }
+  alert('⭐ Çevrimdışı Favorilerim listesine kaydedildi!');
+}
+function saveCurrentVoiceToFav() {
+  if (!lastVoiceResult) return;
+  const tr = lastVoiceResult.targetLang === 'tr' ? lastVoiceResult.translated : lastVoiceResult.heard;
+  const ar = lastVoiceResult.targetLang === 'ar' ? lastVoiceResult.translated : lastVoiceResult.heard;
+  addFavItem(tr, ar, lastVoiceResult.phonetic_tr || '');
+}
+function saveCurrentTextToFav() {
+  if (!lastTextResult) return;
+  const tr = lastTextResult.dst === 'tr' ? lastTextResult.translation : lastTextResult.origText;
+  const ar = lastTextResult.dst.startsWith('ar') ? lastTextResult.translation : lastTextResult.origText;
+  addFavItem(tr, ar, lastTextResult.phonetic_tr || '');
+}
+function addManualFav() {
+  const tr = document.getElementById('favTrInput').value.trim();
+  const trRead = document.getElementById('favReadInput').value.trim();
+  const ar = document.getElementById('favArInput').value.trim();
+  if (!tr || (!trRead && !ar)) { alert('Lütfen en azından Türkçesini ve okunuşunu/Arapçasını yazın.'); return; }
+  const list = getFavs();
+  list.unshift({ tr, ar: ar || trRead, trRead: trRead || '' });
+  saveFavs(list);
+  document.getElementById('favTrInput').value = '';
+  document.getElementById('favReadInput').value = '';
+  document.getElementById('favArInput').value = '';
+  renderFavs();
+}
+function deleteFav(idx) {
+  const list = getFavs();
+  list.splice(idx, 1);
+  saveFavs(list);
+  renderFavs();
+}
+function renderFavs() {
+  const list = getFavs();
+  const el = document.getElementById('offFavResults');
+  if (!list.length) {
+    el.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);">Henüz kayıtlı favori yok. Çeviri yaparken "⭐ Rehbere Kaydet" butonuna basarak buraya ekleyebilirsiniz.</div>';
+    return;
+  }
+  el.innerHTML = list.map((f, idx) => `
+    <div class="word-card">
+      <div class="wc-tr">${escapeHtml(f.tr)}</div>
+      ${f.trRead ? `<div class="wc-read">${escapeHtml(f.trRead)}</div>` : ''}
+      <div class="wc-ar">${escapeHtml(f.ar)}</div>
+      <div class="wc-foot">
+        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speak(${JSON.stringify(f.ar)}, 'ar')">🔊 Oku</button>
+        <button class="btn btn-outline btn-sm" onclick="deleteFav(${idx})">🗑️ Sil</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===================== SETTINGS & UTILS =====================
+function switchMainTab(tab) {
+  document.getElementById('tabVoiceBtn').classList.toggle('active', tab === 'voice');
+  document.getElementById('tabTextBtn').classList.toggle('active', tab === 'text');
+  document.getElementById('tabVoice').classList.toggle('hidden', tab !== 'voice');
+  document.getElementById('tabText').classList.toggle('hidden', tab !== 'text');
+}
+
+function openSettings() {
+  document.getElementById('apiKeyInput').value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+  document.getElementById('rateSelect').value = localStorage.getItem(STORAGE_KEYS.rate) || '0.92';
+  populateVoiceSelects();
+  SpeechManager.checkArabicAvailability();
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('show');
+}
+function saveVoicePrefs() {
+  localStorage.setItem(STORAGE_KEYS.trVoice, document.getElementById('trVoiceSelect').value);
+  localStorage.setItem(STORAGE_KEYS.arVoice, document.getElementById('arVoiceSelect').value);
+  localStorage.setItem(STORAGE_KEYS.rate, document.getElementById('rateSelect').value);
+  SpeechManager.checkArabicAvailability();
+}
+function saveSettings() {
+  localStorage.setItem(STORAGE_KEYS.apiKey, document.getElementById('apiKeyInput').value.trim());
+  saveVoicePrefs();
+  closeSettings();
+}
+
+function showStatus(id, msg, type = 'info') {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status-box show ' + type;
+}
+function hideStatus(id) {
+  document.getElementById(id).classList.remove('show');
+}
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function copyText(text) {
+  if (!text) return;
+  navigator.clipboard?.writeText(text).then(() => alert('📋 Kopyalandı!')).catch(() => {});
+}
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onloadend = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+function updateOnlineUI() {
+  document.getElementById('offlineBar').classList.toggle('show', !navigator.onLine);
+}
+
+// ===================== BOOTSTRAP & SERVICE WORKER =====================
+window.addEventListener('online', updateOnlineUI);
+window.addEventListener('offline', updateOnlineUI);
+window.addEventListener('DOMContentLoaded', () => {
+  updateOnlineUI();
+  SpeechManager.init();
+  buildDictIndex();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});
+</script>
+</body>
+</html>
