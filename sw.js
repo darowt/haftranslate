@@ -1,4 +1,4 @@
-const CACHE_NAME = 'haftranslate-v3-offline';
+const CACHE_NAME = 'haftranslate-v4-noise-filter';
 const CORE_ASSETS = [
   './',
   './index.html',

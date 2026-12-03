@@ -271,6 +271,65 @@
     .talk-title { font-size: 20px; font-weight: 800; }
     .talk-sub { font-size: 14px; opacity: 0.92; font-weight: 600; }
 
+
+    /* Noise Filter & Live Meter */
+    .engine-hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin: -10px 0 14px;
+      font-weight: 600;
+    }
+    .meter-wrap {
+      display: none;
+      background: var(--bg);
+      border: 1.5px solid var(--green-border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .meter-wrap.show { display: block; }
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--green-dark);
+      margin-bottom: 6px;
+    }
+    .meter-track {
+      width: 100%;
+      height: 12px;
+      background: #E2DDD0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 4%;
+      background: linear-gradient(90deg, #2D5A3F, #4E9A68, #D9822B);
+      border-radius: 999px;
+      transition: width 0.06s linear;
+    }
+    .live-transcript {
+      display: none;
+      background: #FAFDFB;
+      border: 1.5px dashed var(--green-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .live-transcript.show { display: block; }
+    .live-transcript small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
     /* Status & Alerts */
     .status-box {
       padding: 12px 14px;
@@ -737,6 +796,28 @@
           </div>
         </div>
 
+        <div class="mode-row" style="margin-bottom:14px;">
+          <span class="mode-label">Ses Algılama:</span>
+          <div class="pill-group">
+            <button id="engGoogle" class="pill-btn active" onclick="setVoiceEngine('google')">🔇 Gürültü Filtreli (Google)</button>
+            <button id="engDirect" class="pill-btn" onclick="setVoiceEngine('direct')">🎙️ Doğrudan Kayıt</button>
+          </div>
+        </div>
+        <div id="engineHint" class="engine-hint">Google'ın gürültü engelleyici ses motorunu kullanır (fabrika ve gürültülü yerler için en iyisi).</div>
+
+        <div id="voiceMeterWrap" class="meter-wrap">
+          <div class="meter-top">
+            <span>📶 Canlı Ses Seviyesi (Fabrika Gürültü Filtresi Aktif)</span>
+            <span id="voiceMeterPct">0%</span>
+          </div>
+          <div class="meter-track"><div id="voiceMeterFill" class="meter-fill"></div></div>
+        </div>
+
+        <div id="liveTranscriptBox" class="live-transcript">
+          <small>Google'ın anlık duyduğu:</small>
+          <div id="liveTranscriptText">...</div>
+        </div>
+
         <div id="voiceStatus" class="status-box"></div>
         <div id="ttsWarnBanner" class="status-box warn"></div>
 
@@ -966,14 +1047,24 @@ const STORAGE_KEYS = {
   trVoice: 'haf_tr_voice',
   arVoice: 'haf_ar_voice',
   rate: 'haf_speech_rate',
-  favs: 'haf_offline_favs'
+  favs: 'haf_offline_favs',
+  voiceEngine: 'haf_voice_engine'
 };
 
 let voiceContext = 'gunluk'; // default: Günlük
+let voiceEngine = 'google'; // 'google' (SpeechRecognition) or 'direct' (Filtered MediaRecorder)
 let currentTone = 'gunluk';
 let mediaRecorder = null;
 let audioChunks = [];
 let recordingLang = null;
+let activeAudioCtx = null;
+let activeRawStream = null;
+let meterRafId = null;
+let speechRec = null;
+let isGoogleListening = false;
+let googleFinalText = '';
+let googleInterimText = '';
+let googleStopRequested = false;
 let lastVoiceResult = null;
 let lastTextResult = null;
 let attachedFile = null; // { type: 'image'|'text', mimeType, base64, text, name }
@@ -1145,7 +1236,7 @@ function populateVoiceSelects() {
 }
 
 // ===================== GEMINI API CALL =====================
-async function callGemini(parts, systemInstruction, responseMimeType = null) {
+async function callGemini(parts, systemInstruction, responseMimeType = null, temperature = 0.25) {
   const apiKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
   if (!apiKey) {
     openSettings();
@@ -1159,7 +1250,7 @@ async function callGemini(parts, systemInstruction, responseMimeType = null) {
   const body = {
     contents: [{ role: 'user', parts }],
     systemInstruction: { parts: [{ text: systemInstruction }] },
-    generationConfig: { temperature: 0.25 }
+    generationConfig: { temperature }
   };
   if (responseMimeType) body.generationConfig.responseMimeType = responseMimeType;
 
@@ -1178,16 +1269,57 @@ async function callGemini(parts, systemInstruction, responseMimeType = null) {
 }
 
 // ===================== TAB 1: VOICE WALKIE-TALKIE =====================
+function hasGoogleSpeechRecognition() {
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+
 function setVoiceContext(ctx) {
   voiceContext = ctx;
   document.getElementById('ctxGunluk').classList.toggle('active', ctx === 'gunluk');
   document.getElementById('ctxIs').classList.toggle('active', ctx === 'is');
 }
 
+function setVoiceEngine(eng, silent = false) {
+  if (eng === 'google' && !hasGoogleSpeechRecognition()) {
+    voiceEngine = 'direct';
+    if (!silent) {
+      showStatus('voiceStatus', 'Bu tarayıcı Google ses tanımayı desteklemiyor; otomatik olarak Filtreli Doğrudan Kayıt seçildi.', 'warn');
+    }
+  } else {
+    voiceEngine = eng;
+    localStorage.setItem(STORAGE_KEYS.voiceEngine, eng);
+  }
+  document.getElementById('engGoogle').classList.toggle('active', voiceEngine === 'google');
+  document.getElementById('engDirect').classList.toggle('active', voiceEngine === 'direct');
+  const hint = document.getElementById('engineHint');
+  if (hint) {
+    hint.textContent = voiceEngine === 'google'
+      ? "Google'ın gürültü engelleyici ses motorunu kullanır (fabrika ve gürültülü yerler için en iyisi)."
+      : "Donanım gürültü filtresi + fabrika uğultu kesici (250–3500 Hz) ile sesi doğrudan yapay zekaya gönderir.";
+  }
+}
+
+function initVoiceEngine() {
+  const saved = localStorage.getItem(STORAGE_KEYS.voiceEngine);
+  if (saved === 'direct' || saved === 'google') {
+    setVoiceEngine(saved, true);
+  } else {
+    setVoiceEngine(hasGoogleSpeechRecognition() ? 'google' : 'direct', true);
+  }
+}
+
 async function toggleRecording(lang) {
   SpeechManager.unlock();
   SpeechManager.stop();
 
+  // If currently listening in Google mode -> stop
+  if (isGoogleListening && speechRec) {
+    googleStopRequested = true;
+    try { speechRec.stop(); } catch (_) {}
+    return;
+  }
+
+  // If currently recording in Direct mode -> stop
   if (mediaRecorder && mediaRecorder.state === 'recording') {
     mediaRecorder.stop();
     return;
@@ -1198,17 +1330,225 @@ async function toggleRecording(lang) {
     return;
   }
 
+  if (voiceEngine === 'google' && hasGoogleSpeechRecognition()) {
+    startGoogleRecognition(lang);
+  } else {
+    await startFilteredDirectRecording(lang);
+  }
+}
+
+// --- MODE A: GOOGLE NOISE-FILTERED SPEECH RECOGNITION (Android Chrome) ---
+function startGoogleRecognition(lang) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    speechRec = new SR();
+    speechRec.lang = lang === 'tr' ? 'tr-TR' : 'ar-EG';
+    speechRec.interimResults = true;
+    speechRec.continuous = true;
+    speechRec.maxAlternatives = 1;
+
+    recordingLang = lang;
+    isGoogleListening = true;
+    googleStopRequested = false;
+    googleFinalText = '';
+    googleInterimText = '';
+
+    const liveBox = document.getElementById('liveTranscriptBox');
+    const liveTxt = document.getElementById('liveTranscriptText');
+    liveTxt.textContent = lang === 'tr' ? 'Dinliyorum, konuşabilirsiniz...' : 'جاري الاستماع، تكلم الآن...';
+    liveBox.classList.add('show');
+
+    setRecordingUI(lang);
+    showStatus('voiceStatus', lang === 'tr'
+      ? '🔇 Gürültü Filtreli Dinleme (Google): Konuşun, bitince tekrar butona dokunun.'
+      : '🔇 جاري الاستماع (بفلتر الضوضاء): تكلم، واضغط مرة أخرى عند الانتهاء.', 'info');
+
+    speechRec.onresult = (event) => {
+      let finals = '';
+      let interims = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        const txt = (res[0]?.transcript || '').trim();
+        if (!txt) continue;
+        if (res.isFinal) finals += (finals ? ' ' : '') + txt;
+        else interims += (interims ? ' ' : '') + txt;
+      }
+      googleFinalText = finals;
+      googleInterimText = interims;
+      const combined = (finals + ' ' + interims).trim();
+      if (combined) liveTxt.textContent = combined;
+    };
+
+    speechRec.onerror = (e) => {
+      if (e.error === 'no-speech') {
+        showStatus('voiceStatus', 'Ses algılanamadı. Gürültülü ortamda mikrofona biraz daha yakın konuşup tekrar deneyin.', 'warn');
+      } else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        showStatus('voiceStatus', 'Mikrofon izni alınamadı. Tarayıcı ayarlarından mikrofona izin verin.', 'err');
+      } else if (e.error !== 'aborted') {
+        showStatus('voiceStatus', 'Google ses motoru hata verdi (' + e.error + '). "Doğrudan Kayıt" modunu deneyebilirsiniz.', 'warn');
+      }
+    };
+
+    speechRec.onend = async () => {
+      const heardText = (googleFinalText + ' ' + googleInterimText).trim();
+      const usedLang = recordingLang;
+      isGoogleListening = false;
+      speechRec = null;
+      resetTalkButtons();
+      liveBox.classList.remove('show');
+
+      if (!heardText) {
+        if (!document.getElementById('voiceStatus').classList.contains('warn') &&
+            !document.getElementById('voiceStatus').classList.contains('err')) {
+          showStatus('voiceStatus', 'Ses gürültüden anlaşılamadı, mikrofona biraz daha yakın konuşup tekrar deneyin.', 'warn');
+        }
+        return;
+      }
+      await translateVoiceTranscript(heardText, usedLang);
+    };
+
+    speechRec.start();
+  } catch (err) {
+    isGoogleListening = false;
+    resetTalkButtons();
+    showStatus('voiceStatus', 'Google ses motoru başlatılamadı, Doğrudan Kayıt moduna geçiliyor...', 'warn');
+    startFilteredDirectRecording(lang);
+  }
+}
+
+async function translateVoiceTranscript(heardText, lang) {
+  showStatus('voiceStatus', '⏳ Çevriliyor...', 'info');
+  try {
+    const domainPrompt = voiceContext === 'is'
+      ? 'Bağlam: Fermuar imalat fabrikası / atölye. Kemik fermuar = سوستة عضم, naylon fermuar = سوستة نايلون, kürsör = جرار, separe = سوستة مفتوحة.'
+      : 'Bağlam: Mısır\'da günlük sosyal hayat, çarşı, pazar, taksi, restoran, günlük sohbet. Fermuar terimi uydurma.';
+
+    const direction = lang === 'tr'
+      ? 'Konuşan kişi TÜRKÇE konuştu. Bunu doğal, samimi KAHİRE MISIR ARAPÇASINA (Ammiya) çevir.'
+      : 'Konuşan kişi MISIR ARAPÇASI (veya Arapça) konuştu. Bunu doğal, anlaşılır TÜRKÇEYE çevir.';
+
+    const sys = `Sen HAFTranslate sesli tercümanısın. ${domainPrompt}
+${direction}
+KURALLAR:
+- Girdi, gürültülü bir fabrika veya sokak ortamından ses tanıma ile gelmiştir. Küçük harf/telaffuz hatalarını bağlama göre akıllıca toparla, ama cümle tamamen anlamsız ve gürültü kaynaklıysa ASLA kafandan alakasız cümle uydurma; en yakın tahmini verip "uncertain": true yap.
+- Türkçe okunuş (phonetic_tr): Arapçaya çevrilirken MUTLAKA doldur: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+- Sadece şu JSON formatında yanıt ver:
+{"heard":"düzeltilmiş orijinal metin","translated":"çeviri","phonetic_tr":"Arapça çıktının Türkçe okunuşu (hedef Türkçe ise boş bırak)","uncertain":false,"uncertain_note":"","no_speech":false}`;
+
+    const raw = await callGemini([
+      { text: `Ses tanımadan gelen metin: "${heardText}"` }
+    ], sys, 'application/json', 0.1);
+
+    const res = JSON.parse(raw);
+    renderVoiceResult(res, lang);
+  } catch (err) {
+    showStatus('voiceStatus', err.message || 'Çeviri sırasında hata oluştu.', 'err');
+  }
+}
+
+// --- MODE B: WEBRTC NOISE SUPPRESSION + WEB AUDIO FACTORY BANDPASS FILTER ---
+function stopAudioFilterPipeline() {
+  if (meterRafId) { cancelAnimationFrame(meterRafId); meterRafId = null; }
+  const wrap = document.getElementById('voiceMeterWrap');
+  if (wrap) wrap.classList.remove('show');
+  if (activeRawStream) {
+    activeRawStream.getTracks().forEach(t => t.stop());
+    activeRawStream = null;
+  }
+  if (activeAudioCtx) {
+    try { activeAudioCtx.close(); } catch (_) {}
+    activeAudioCtx = null;
+  }
+}
+
+async function startFilteredDirectRecording(lang) {
+  try {
+    // Request hardware noise suppression & echo cancellation (same WebRTC layer as Google Meet)
+    const rawStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        noiseSuppression: true,
+        echoCancellation: true,
+        autoGainControl: true,
+        channelCount: 1
+      }
+    });
+    activeRawStream = rawStream;
+    let streamToRecord = rawStream;
+
+    // Build Web Audio bandpass filter (250 Hz - 3500 Hz) + compressor + live level meter
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      activeAudioCtx = ctx;
+      const src = ctx.createMediaStreamSource(rawStream);
+
+      // Cut low-frequency factory machine/motor rumble (< 250 Hz)
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 250;
+      hp.Q.value = 0.7;
+
+      // Cut high-frequency metallic/air hiss (> 3500 Hz)
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3500;
+      lp.Q.value = 0.7;
+
+      // Stabilize human voice volume
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -24;
+      comp.knee.value = 20;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.005;
+      comp.release.value = 0.15;
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(comp);
+      comp.connect(analyser);
+      analyser.connect(dest);
+
+      streamToRecord = dest.stream;
+
+      // Drive live level meter
+      const wrap = document.getElementById('voiceMeterWrap');
+      const fill = document.getElementById('voiceMeterFill');
+      const pctEl = document.getElementById('voiceMeterPct');
+      wrap.classList.add('show');
+      const dataArr = new Uint8Array(analyser.frequencyBinCount);
+      const tickMeter = () => {
+        if (!activeAudioCtx) return;
+        analyser.getByteTimeDomainData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = (dataArr[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / dataArr.length);
+        const pct = Math.min(100, Math.round(rms * 380));
+        fill.style.width = Math.max(4, pct) + '%';
+        pctEl.textContent = pct + '%';
+        meterRafId = requestAnimationFrame(tickMeter);
+      };
+      tickMeter();
+    } catch (_) {
+      // Fallback cleanly to hardware-filtered rawStream if AudioContext is restricted
+      streamToRecord = rawStream;
+    }
+
     audioChunks = [];
     recordingLang = lang;
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
                      MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
-    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    mediaRecorder = mimeType ? new MediaRecorder(streamToRecord, { mimeType }) : new MediaRecorder(streamToRecord);
 
     mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRecorder.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
+      stopAudioFilterPipeline();
       resetTalkButtons();
       const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
       if (blob.size < 1200) {
@@ -1220,8 +1560,9 @@ async function toggleRecording(lang) {
 
     mediaRecorder.start();
     setRecordingUI(lang);
-    showStatus('voiceStatus', lang === 'tr' ? '🎙️ Dinliyorum Ustam... Bitince tekrar butona dokun.' : '🎙️ جاري الاستماع... اضغط مرة أخرى عند الانتهاء.', 'info');
+    showStatus('voiceStatus', lang === 'tr' ? '🎙️ Filtreli Dinleme: Konuşun Ustam, bitince tekrar dokunun.' : '🎙️ جاري التسجيل بفلتر الضوضاء... اضغط مرة أخرى عند الانتهاء.', 'info');
   } catch (err) {
+    stopAudioFilterPipeline();
     showStatus('voiceStatus', 'Mikrofon izni alınamadı. Tarayıcı ayarlarından mikrofona izin verin.', 'err');
   }
 }
@@ -1266,49 +1607,61 @@ async function processVoiceBlob(blob, lang) {
 
     const sys = `Sen HAFTranslate sesli tercümanısın. ${domainPrompt}
 ${direction}
-KURALLAR:
-- Eğer ses gürültülü, kesik veya tam anlaşılmıyorsa ASLA uydurma/sallama yapma. En yakın tahmini yaz ve "uncertain": true yap, "uncertain_note" alanına kısa Türkçe açıklama yaz.
-- Türkçe okunuş (phonetic_tr) sadece Türkçeye çevrilirken değil, Arapçaya çevrilirken MUTLAKA doldurulmalı: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+GÜRÜLTÜ VE UYDURMA KORUMASI (ÇOK ÖNEMLİ):
+- Kayıt gürültülü bir fabrika/makine veya sokak ortamından geliyor olabilir. SADECE mikrofona en yakın insan sesine odaklan; arka plan makine uğultusunu tamamen yok say.
+- Eğer kayıtta anlaşılır bir insan konuşması yoksa veya gürültü konuşmayı tamamen bastırıyorsa ASLA cümle uydurma (halüsinasyon yapma)! Bu durumda "no_speech": true, "heard": "", "translated": "", "uncertain": true, "uncertain_note": "Ses gürültüden anlaşılamadı, mikrofona biraz daha yakın konuşup tekrar deneyin." döndür.
+- Konuşma kısmen duyuluyor ama emin değilsen en yakın tahmini yaz ve "uncertain": true yap.
+- Türkçe okunuş (phonetic_tr): Arapçaya çevrilirken MUTLAKA doldurulmalı: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
 - Sadece şu JSON formatında yanıt ver:
-{"heard":"duyulan metin","translated":"çeviri","phonetic_tr":"Arapça çıktının Türkçe okunuşu (hedef Türkçe ise boş bırak)","uncertain":false,"uncertain_note":""}`;
+{"heard":"duyulan metin","translated":"çeviri","phonetic_tr":"Arapça çıktının Türkçe okunuşu (hedef Türkçe ise boş bırak)","uncertain":false,"uncertain_note":"","no_speech":false}`;
 
     const raw = await callGemini([
       { inlineData: { mimeType: blob.type || 'audio/webm', data: base64 } },
       { text: 'Bu ses kaydını talimatlara göre çevir.' }
-    ], sys, 'application/json');
+    ], sys, 'application/json', 0.1);
 
     const res = JSON.parse(raw);
-    lastVoiceResult = { ...res, targetLang: lang === 'tr' ? 'ar' : 'tr' };
-
-    document.getElementById('vOrig').textContent = (lang === 'tr' ? 'Duyulan (TR): ' : 'Duyulan (AR): ') + (res.heard || '—');
-    const vMain = document.getElementById('vMain');
-    vMain.textContent = res.translated || '';
-    vMain.classList.toggle('rtl', lang === 'tr');
-
-    const vPhon = document.getElementById('vPhonetic');
-    if (lang === 'tr' && res.phonetic_tr) {
-      vPhon.textContent = 'Okunuş: ' + res.phonetic_tr;
-      vPhon.classList.remove('hidden');
-    } else {
-      vPhon.classList.add('hidden');
-    }
-
-    const uBadge = document.getElementById('uncertainBadge');
-    if (res.uncertain) {
-      document.getElementById('uncertainText').textContent = res.uncertain_note || 'Ses tam net değildi; en yakın tahmin verildi.';
-      uBadge.classList.add('show');
-    } else {
-      uBadge.classList.remove('show');
-    }
-
-    document.getElementById('voiceResult').classList.add('show');
-    hideStatus('voiceStatus');
-
-    // Auto-speak result
-    SpeechManager.speak(res.translated, lang === 'tr' ? 'ar' : 'tr');
+    renderVoiceResult(res, lang);
   } catch (err) {
     showStatus('voiceStatus', err.message || 'Çeviri sırasında hata oluştu.', 'err');
   }
+}
+
+function renderVoiceResult(res, lang) {
+  if (res.no_speech || !(res.translated || '').trim()) {
+    document.getElementById('voiceResult').classList.remove('show');
+    showStatus('voiceStatus', res.uncertain_note || 'Ses gürültüden anlaşılamadı, mikrofona biraz daha yakın konuşup tekrar deneyin.', 'warn');
+    return;
+  }
+
+  lastVoiceResult = { ...res, targetLang: lang === 'tr' ? 'ar' : 'tr' };
+
+  document.getElementById('vOrig').textContent = (lang === 'tr' ? 'Duyulan (TR): ' : 'Duyulan (AR): ') + (res.heard || '—');
+  const vMain = document.getElementById('vMain');
+  vMain.textContent = res.translated || '';
+  vMain.classList.toggle('rtl', lang === 'tr');
+
+  const vPhon = document.getElementById('vPhonetic');
+  if (lang === 'tr' && res.phonetic_tr) {
+    vPhon.textContent = 'Okunuş: ' + res.phonetic_tr;
+    vPhon.classList.remove('hidden');
+  } else {
+    vPhon.classList.add('hidden');
+  }
+
+  const uBadge = document.getElementById('uncertainBadge');
+  if (res.uncertain) {
+    document.getElementById('uncertainText').textContent = res.uncertain_note || 'Ses tam net değildi; en yakın tahmin verildi.';
+    uBadge.classList.add('show');
+  } else {
+    uBadge.classList.remove('show');
+  }
+
+  document.getElementById('voiceResult').classList.add('show');
+  hideStatus('voiceStatus');
+
+  // Auto-speak result
+  SpeechManager.speak(res.translated, lang === 'tr' ? 'ar' : 'tr');
 }
 
 function replayVoiceResult() {
@@ -1972,6 +2325,7 @@ window.addEventListener('offline', updateOnlineUI);
 window.addEventListener('DOMContentLoaded', () => {
   updateOnlineUI();
   SpeechManager.init();
+  initVoiceEngine();
   buildDictIndex();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
