@@ -1,4 +1,4 @@
-const CACHE_NAME = 'haftranslate-v5-tts-fusha';
+const CACHE_NAME = 'haftranslate-v3.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -25,8 +25,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Never cache Gemini API calls
-  if (url.hostname.includes('generativelanguage.googleapis.com')) {
+  // Never cache non-GET requests or external API/feedback calls
+  if (
+    event.request.method !== 'GET' ||
+    url.hostname.includes('generativelanguage.googleapis.com') ||
+    url.hostname.includes('web3forms.com')
+  ) {
     return;
   }
   event.respondWith(

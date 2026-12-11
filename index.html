@@ -787,6 +787,68 @@
       color: var(--text);
     }
     .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--green);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .cache-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .app-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      opacity: 0.8;
+      padding: 20px 0 6px;
+      letter-spacing: 0.2px;
+    }
+    .footer-fb-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: inline-grid;
+      place-items: center;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.1s, border-color 0.15s;
+    }
+    .footer-fb-btn:hover { border-color: var(--green); }
+    .footer-fb-btn:active { transform: scale(0.94); }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -984,6 +1046,10 @@
         </div>
       </div>
     </section>
+    <footer class="app-footer">
+      <span>HAFTranslate • Sürüm 3.0</span>
+      <button type="button" class="footer-fb-btn" onclick="openFeedback()" title="Geri bildirim gönder" aria-label="Geri bildirim gönder">✉️</button>
+    </footer>
   </main>
 
   <!-- ==================== OFFLINE GUIDE OVERLAY ==================== -->
@@ -1053,6 +1119,31 @@
       </div>
 
       <div class="field">
+        <label for="backupApiKeyInput">Yedek Gemini API Anahtarı (İsteğe Bağlı)</label>
+        <input id="backupApiKeyInput" type="password" placeholder="AIza... (kota dolarsa otomatik devreye girer)" />
+        <div class="hint">İlk anahtarın günlük veya dakikalık kotası dolarsa uygulama hissettirmeden bu yedekten devam eder.</div>
+      </div>
+
+      <div class="field">
+        <label class="check-row" for="conciseModeCheck" style="margin-bottom:0;">
+          <input id="conciseModeCheck" type="checkbox" onchange="saveConcisePref()" />
+          <span>
+            <strong style="display:block; font-size:14px; color:var(--text);">⚡ Uzun / Devrik Konuşmayı Kısa ve Net Çevir</strong>
+            <span class="hint" style="display:block; margin-top:2px;">Açıkken gereksiz tekrarları atar; anlamı ve teknik detayları eksiltmeden karşı tarafın tek seferde anlayacağı net cümleler kurar.</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="field">
+        <label>Tekrar Çeviri Önbelleği</label>
+        <div class="cache-row">
+          <span id="cacheCountText">Kayıtlı cümle: 0 / 80</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="clearTranslationCacheUI()">🗑️ Temizle</button>
+        </div>
+        <div class="hint">Sık tekrarlanan cümleler API harcamadan anında gelir (en fazla 80 kayıt tutulur, eskiler otomatik silinir).</div>
+      </div>
+
+      <div class="field">
         <label for="trVoiceSelect">🇹🇷 Türkçe Ses</label>
         <select id="trVoiceSelect" onchange="saveVoicePrefs()"></select>
       </div>
@@ -1077,6 +1168,10 @@
         <button class="btn btn-terra btn-sm" onclick="SpeechManager.speak('أهلاً وسهلاً، بكام ده لو سمحت؟', 'ar')">🔊 Arapça Test Et</button>
       </div>
 
+      <div class="field" style="margin-bottom:14px;">
+        <button type="button" class="btn btn-outline" style="width:100%;" onclick="closeSettings(); openFeedback();">✉️ Geri bildirim gönder</button>
+      </div>
+
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button class="btn btn-outline" onclick="closeSettings()">Kapat</button>
         <button class="btn btn-primary" onclick="saveSettings()">Kaydet</button>
@@ -1084,17 +1179,41 @@
     </div>
   </div>
 
+  <!-- ==================== FEEDBACK MODAL ==================== -->
+  <div id="feedbackModal" class="modal-bg" onclick="if(event.target===this) closeFeedback()">
+    <div class="modal">
+      <h3>✉️ Geri Bildirim Gönder</h3>
+      <div class="field">
+        <textarea id="feedbackInput" placeholder="Sorun/İstek nedir anlat babiş" oninput="saveFeedbackDraft()" style="min-height:130px;"></textarea>
+        <div class="hint">Sürüm bilgisi ve son çeviri otomatik eklenir. İnternet yoksa yazdığın burada taslak olarak saklanır.</div>
+      </div>
+      <input type="checkbox" id="feedbackBotcheck" class="hidden" tabindex="-1" autocomplete="off" />
+      <div id="feedbackStatus" class="status-box"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+        <button type="button" class="btn btn-outline" onclick="closeFeedback()">Kapat</button>
+        <button type="button" id="btnSendFeedback" class="btn btn-primary" onclick="sendFeedback()">Gönder</button>
+      </div>
+    </div>
+  </div>
+
 <script>
 // ===================== CONSTANTS & STATE =====================
+const APP_VERSION = '3.0';
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const WEB3FORMS_ACCESS_KEY = '15205837-9720-45fa-b12e-8c208c8c213f';
 const STORAGE_KEYS = {
   apiKey: 'haf_api_key',
+  backupApiKey: 'haf_api_key_backup',
   trVoice: 'haf_tr_voice',
   arVoice: 'haf_ar_voice',
   rate: 'haf_speech_rate',
   favs: 'haf_offline_favs',
-  voiceEngine: 'haf_voice_engine'
+  voiceEngine: 'haf_voice_engine',
+  conciseMode: 'haf_concise_mode',
+  transCache: 'haf_trans_cache_v1',
+  feedbackDraft: 'haf_feedback_draft'
 };
+let isSendingFeedback = false;
 
 let voiceContext = 'gunluk'; // default: Günlük
 let voiceEngine = 'google'; // 'google' (SpeechRecognition) or 'direct' (Filtered MediaRecorder)
@@ -1125,6 +1244,8 @@ const SpeechManager = {
   heartbeatTimer: null,
   watchdogTimer: null,
   unlocked: false,
+  lastPlayKey: null,
+  playCount: 0,
 
   init() {
     if (!('speechSynthesis' in window)) return;
@@ -1148,7 +1269,7 @@ const SpeechManager = {
   },
 
   cleanText(text) {
-    return (text || '')
+    return toWesternDigits(text || '')
       .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
       .replace(/[*_`#~|]/g, '')
       .replace(/\s+/g, ' ')
@@ -1211,7 +1332,30 @@ const SpeechManager = {
     }
   },
 
-  speak(text, lang = 'ar', onEnd = null) {
+  getSlowRate(baseRate) {
+    return Math.max(0.66, Number((baseRate - 0.20).toFixed(2)));
+  },
+
+  primeAutoPlay(key) {
+    this.lastPlayKey = key;
+    this.playCount = 1;
+  },
+
+  speakAlternating(key, text, lang = 'ar', onEnd = null) {
+    if (this.lastPlayKey === key) {
+      this.playCount += 1;
+    } else {
+      this.lastPlayKey = key;
+      this.playCount = 1;
+    }
+    const baseRate = parseFloat(localStorage.getItem(STORAGE_KEYS.rate) || '0.92');
+    const isSlow = (this.playCount % 2 === 0);
+    const useRate = isSlow ? this.getSlowRate(baseRate) : baseRate;
+    this.speak(text, lang, onEnd, useRate);
+    return isSlow;
+  },
+
+  speak(text, lang = 'ar', onEnd = null, rateOverride = null) {
     const clean = this.cleanText(text);
     if (!clean || !('speechSynthesis' in window)) return;
     this.stop();
@@ -1220,7 +1364,7 @@ const SpeechManager = {
     if (warnBanner) warnBanner.classList.remove('show');
 
     const voice = this.getBestVoice(lang);
-    const rate = parseFloat(localStorage.getItem(STORAGE_KEYS.rate) || '0.92');
+    const rate = rateOverride !== null ? rateOverride : parseFloat(localStorage.getItem(STORAGE_KEYS.rate) || '0.92');
 
     setTimeout(() => {
       const u = new SpeechSynthesisUtterance(clean);
@@ -1280,17 +1424,82 @@ function populateVoiceSelects() {
     arList.map(v => `<option value="${escapeHtml(v.name)}" ${v.name === savedAr ? 'selected' : ''}>${escapeHtml(v.name)} (${v.lang})</option>`).join('');
 }
 
-// ===================== GEMINI API CALL =====================
-async function callGemini(parts, systemInstruction, responseMimeType = null, temperature = 0.25) {
-  const apiKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
-  if (!apiKey) {
-    openSettings();
-    throw new Error('Lütfen önce ⚙️ Ayarlar kısmından Gemini API anahtarınızı kaydedin.');
-  }
-  if (!navigator.onLine) {
-    throw new Error('İnternet bağlantısı yok. Sağ üstteki 📖 Çevrimdışı Rehber\'i kullanabilirsiniz.');
-  }
+// ===================== BOUNDED LRU TRANSLATION CACHE (MAX 80) =====================
+const CACHE_MAX_ITEMS = 80;
+const CACHE_MAX_TEXT_LEN = 350;
+const CACHE_MAX_BYTES = 85000;
 
+const TranslationCache = {
+  _load() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.transCache) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  _save(arr) {
+    let list = arr.slice(0, CACHE_MAX_ITEMS);
+    try {
+      let raw = JSON.stringify(list);
+      while (raw.length > CACHE_MAX_BYTES && list.length > 5) {
+        list.pop();
+        raw = JSON.stringify(list);
+      }
+      localStorage.setItem(STORAGE_KEYS.transCache, raw);
+    } catch (_) {
+      // Storage quota fallback: trim to half and retry safely
+      try {
+        list = list.slice(0, Math.max(5, Math.floor(list.length / 2)));
+        localStorage.setItem(STORAGE_KEYS.transCache, JSON.stringify(list));
+      } catch (__) {}
+    }
+  },
+
+  makeKey(parts) {
+    return 'v3|' + parts.map(p => String(p ?? '').trim().toLowerCase().replace(/\s+/g, ' ')).join('|');
+  },
+
+  get(key) {
+    const list = this._load();
+    const idx = list.findIndex(item => item && item.k === key);
+    if (idx === -1) return null;
+    const [hit] = list.splice(idx, 1);
+    hit.t = Date.now();
+    list.unshift(hit);
+    this._save(list);
+    try { return JSON.parse(JSON.stringify(hit.v)); } catch { return hit.v; }
+  },
+
+  set(key, value) {
+    if (!key || !value) return;
+    const list = this._load().filter(item => item && item.k !== key);
+    list.unshift({ k: key, v: value, t: Date.now() });
+    this._save(list);
+  },
+
+  count() {
+    return this._load().length;
+  },
+
+  clear() {
+    try { localStorage.removeItem(STORAGE_KEYS.transCache); } catch (_) {}
+  }
+};
+
+function isConciseModeEnabled() {
+  const val = localStorage.getItem(STORAGE_KEYS.conciseMode);
+  return val === null ? true : val === '1';
+}
+
+function getConciseInstruction() {
+  if (!isConciseModeEnabled()) return '';
+  return '\n- KISA VE NET ÇEVİRİ: Konuşma uzun, devrik veya tekrarlıysa gereksiz dolgu sözcüklerini çıkar; ancak anlamı, sayıları, ölçüleri ve teknik detayları KESİNLİKLE eksiltmeden karşı tarafın tek nefeste anlayacağı kısa ve doğrudan cümleler kur.';
+}
+
+// ===================== GEMINI API CALL (WITH BACKUP KEY FAILOVER) =====================
+async function callGeminiWithKey(apiKey, parts, systemInstruction, responseMimeType, temperature) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const body = {
     contents: [{ role: 'user', parts }],
@@ -1305,12 +1514,54 @@ async function callGemini(parts, systemInstruction, responseMimeType = null, tem
     body: JSON.stringify(body)
   });
 
-  const data = await resp.json();
+  const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    const msg = data?.error?.message || ('API Hatası: ' + resp.status);
-    throw new Error(msg);
+    const errMsg = data?.error?.message || ('API Hatası: ' + resp.status);
+    const err = new Error(errMsg);
+    err.status = resp.status;
+    throw err;
   }
   return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
+function shouldFailoverToBackup(err) {
+  const s = err?.status || 0;
+  const msg = String(err?.message || '').toLowerCase();
+  return s === 429 || s === 403 || s === 503 ||
+    msg.includes('quota') || msg.includes('rate limit') ||
+    msg.includes('resource_exhausted') || msg.includes('api key');
+}
+
+async function callGemini(parts, systemInstruction, responseMimeType = null, temperature = 0.25) {
+  const primaryKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+  const backupKey = (localStorage.getItem(STORAGE_KEYS.backupApiKey) || '').trim();
+  const keys = [primaryKey, backupKey].filter((k, i, arr) => k && arr.indexOf(k) === i);
+
+  if (!keys.length) {
+    openSettings();
+    throw new Error('Lütfen önce ⚙️ Ayarlar kısmından Gemini API anahtarınızı kaydedin.');
+  }
+  if (!navigator.onLine) {
+    throw new Error('İnternet bağlantısı yok. Sağ üstteki 📖 Çevrimdışı Rehber\'i kullanabilirsiniz.');
+  }
+
+  let lastErr = null;
+  for (let i = 0; i < keys.length; i++) {
+    try {
+      return await callGeminiWithKey(keys[i], parts, systemInstruction, responseMimeType, temperature);
+    } catch (err) {
+      lastErr = err;
+      if (i < keys.length - 1 && shouldFailoverToBackup(err)) {
+        continue; // Seamlessly retry with backup API key
+      }
+      break;
+    }
+  }
+
+  if (lastErr && (lastErr.status === 429 || String(lastErr.message || '').toLowerCase().includes('quota'))) {
+    throw new Error('Ücretsiz kullanım kotası geçici olarak doldu. Bir dakika bekleyip tekrar deneyebilir veya ⚙️ Ayarlar\'dan yedek API anahtarı ekleyebilirsiniz.');
+  }
+  throw lastErr || new Error('Çeviri sunucusuna ulaşılamadı.');
 }
 
 // ===================== TAB 1: VOICE WALKIE-TALKIE =====================
@@ -1462,6 +1713,20 @@ function startGoogleRecognition(lang) {
 }
 
 async function translateVoiceTranscript(heardText, lang) {
+  const cleanHeard = (heardText || '').trim();
+  const canCache = cleanHeard.length > 0 && cleanHeard.length <= CACHE_MAX_TEXT_LEN;
+  const cacheKey = canCache
+    ? TranslationCache.makeKey(['voice', lang, voiceContext, isConciseModeEnabled() ? '1' : '0', cleanHeard])
+    : null;
+
+  if (cacheKey) {
+    const cached = TranslationCache.get(cacheKey);
+    if (cached) {
+      renderVoiceResult(cached, lang);
+      return;
+    }
+  }
+
   showStatus('voiceStatus', '⏳ Çevriliyor...', 'info');
   try {
     const domainPrompt = voiceContext === 'is'
@@ -1475,7 +1740,7 @@ async function translateVoiceTranscript(heardText, lang) {
     const sys = `Sen HAFTranslate sesli tercümanısın. ${domainPrompt}
 ${direction}
 KURALLAR:
-- Girdi, gürültülü bir fabrika veya sokak ortamından ses tanıma ile gelmiştir. Küçük harf/telaffuz hatalarını bağlama göre akıllıca toparla, ama cümle tamamen anlamsız ve gürültü kaynaklıysa ASLA kafandan alakasız cümle uydurma; en yakın tahmini verip "uncertain": true yap.
+- Girdi, gürültülü bir fabrika veya sokak ortamından ses tanıma ile gelmiştir. Küçük harf/telaffuz hatalarını bağlama göre akıllıca toparla, ama cümle tamamen anlamsız ve gürültü kaynaklıysa ASLA kafandan alakasız cümle uydurma; en yakın tahmini verip "uncertain": true yap.${getConciseInstruction()}
 - Hedef Arapça ise:
   1) "translated": Ekranda gösterilecek temiz, harekesiz Mısır Arapçası (Ammiya).
   2) "tts_text": Aynı Mısır Arapçası cümlesinin, Android Arapça ses motorunun doğru ve akıcı telaffuz edebilmesi için stratejik harekelerle (َ ِ ُ ْ ّ) yazılmış hali.
@@ -1486,10 +1751,13 @@ KURALLAR:
 {"heard":"düzeltilmiş orijinal metin","translated":"çeviri","tts_text":"","translated_fusha":"","phonetic_tr":"","uncertain":false,"uncertain_note":"","no_speech":false}`;
 
     const raw = await callGemini([
-      { text: `Ses tanımadan gelen metin: "${heardText}"` }
+      { text: `Ses tanımadan gelen metin: "${cleanHeard}"` }
     ], sys, 'application/json', 0.1);
 
     const res = JSON.parse(raw);
+    if (cacheKey && !res.no_speech && !res.uncertain && (res.translated || '').trim()) {
+      TranslationCache.set(cacheKey, res);
+    }
     renderVoiceResult(res, lang);
   } catch (err) {
     showStatus('voiceStatus', err.message || 'Çeviri sırasında hata oluştu.', 'err');
@@ -1660,7 +1928,7 @@ ${direction}
 GÜRÜLTÜ VE UYDURMA KORUMASI (ÇOK ÖNEMLİ):
 - Kayıt gürültülü bir fabrika/makine veya sokak ortamından geliyor olabilir. SADECE mikrofona en yakın insan sesine odaklan; arka plan makine uğultusunu tamamen yok say.
 - Eğer kayıtta anlaşılır bir insan konuşması yoksa veya gürültü konuşmayı tamamen bastırıyorsa ASLA cümle uydurma (halüsinasyon yapma)! Bu durumda "no_speech": true, "heard": "", "translated": "", "tts_text": "", "translated_fusha": "", "phonetic_tr": "", "uncertain": true, "uncertain_note": "Ses gürültüden anlaşılamadı, mikrofona biraz daha yakın konuşup tekrar deneyin." döndür.
-- Konuşma kısmen duyuluyor ama emin değilsen en yakın tahmini yaz ve "uncertain": true yap.
+- Konuşma kısmen duyuluyor ama emin değilsen en yakın tahmini yaz ve "uncertain": true yap.${getConciseInstruction()}
 - Hedef Arapça ise:
   1) "translated": Ekranda gösterilecek temiz, harekesiz Mısır Arapçası (Ammiya).
   2) "tts_text": Aynı Mısır Arapçası cümlesinin, Android Arapça ses motorunun doğru ve akıcı telaffuz edebilmesi için stratejik harekelerle (َ ِ ُ ْ ّ) yazılmış hali.
@@ -1695,7 +1963,7 @@ function renderVoiceResult(res, lang) {
   document.getElementById('vDialectLabel').classList.toggle('hidden', lang !== 'tr');
 
   const vMain = document.getElementById('vMain');
-  vMain.textContent = res.translated || '';
+  vMain.textContent = lang === 'tr' ? toEasternArabicDigits(res.translated || '') : (res.translated || '');
   vMain.classList.toggle('rtl', lang === 'tr');
 
   const vPhon = document.getElementById('vPhonetic');
@@ -1709,7 +1977,7 @@ function renderVoiceResult(res, lang) {
   const fushaBox = document.getElementById('vFushaBox');
   const fushaTxt = document.getElementById('vFushaText');
   if (lang === 'tr' && (res.translated_fusha || '').trim()) {
-    fushaTxt.textContent = res.translated_fusha.trim();
+    fushaTxt.textContent = toEasternArabicDigits(res.translated_fusha.trim());
     fushaBox.classList.remove('hidden');
   } else {
     fushaBox.classList.add('hidden');
@@ -1726,8 +1994,9 @@ function renderVoiceResult(res, lang) {
   document.getElementById('voiceResult').classList.add('show');
   hideStatus('voiceStatus');
 
-  // Auto-speak result (use vowelled tts_text for Arabic so Android TTS reads cleanly)
+  // Auto-speak result (1st read = normal; next tap on Tekrar Dinle = slow!)
   const speakText = lang === 'tr' ? ((res.tts_text || '').trim() || res.translated) : res.translated;
+  SpeechManager.primeAutoPlay('voice|' + speakText);
   SpeechManager.speak(speakText, lang === 'tr' ? 'ar' : 'tr');
 }
 
@@ -1737,13 +2006,14 @@ function replayVoiceResult() {
   const textToRead = lastVoiceResult.targetLang === 'ar'
     ? ((lastVoiceResult.tts_text || '').trim() || lastVoiceResult.translated)
     : lastVoiceResult.translated;
-  SpeechManager.speak(textToRead, lastVoiceResult.targetLang);
+  SpeechManager.speakAlternating('voice|' + textToRead, textToRead, lastVoiceResult.targetLang);
 }
 
 function speakFushaResult() {
   if (!lastVoiceResult || !(lastVoiceResult.translated_fusha || '').trim()) return;
   SpeechManager.unlock();
-  SpeechManager.speak(lastVoiceResult.translated_fusha.trim(), 'ar');
+  const txt = lastVoiceResult.translated_fusha.trim();
+  SpeechManager.speakAlternating('fusha|' + txt, txt, 'ar');
 }
 
 // ===================== TAB 2: TEXT, CAMERA & DOCUMENTS =====================
@@ -1791,12 +2061,22 @@ async function handleFileSelect(ev) {
 
   try {
     if (file.type.startsWith('image/')) {
-      const base64 = await blobToBase64(file);
-      attachedFile = { type: 'image', mimeType: file.type, base64, name: file.name };
-      showFilePill('📷 Görsel hazır: ' + file.name);
-      // If user took a photo of a sign/document in Egypt and source is Turkish, auto-suggest Arabic -> Turkish if textarea is empty
+      showStatus('textStatus', '📷 Fotoğraf sıkıştırılıyor ve hazırlanıyor...', 'info');
+      const compressed = await compressImageFile(file, 1280, 0.78);
+      attachedFile = {
+        type: 'image',
+        mimeType: compressed.mimeType,
+        base64: compressed.base64,
+        name: file.name
+      };
+      const sizeInfo = compressed.wasCompressed
+        ? ` (${compressed.kb} KB — sıkıştırıldı)`
+        : ` (${compressed.kb} KB)`;
+      showFilePill('📷 Görsel hazır: ' + file.name + sizeInfo);
       if (!document.getElementById('sourceText').value.trim()) {
         showStatus('textStatus', '📷 Fotoğraf eklendi. Tabela veya Arapça evrak çeviriyorsanız dil yönünü kontrol edip "Çevir ve Doğrula" butonuna basın.', 'info');
+      } else {
+        hideStatus('textStatus');
       }
     } else if (['xlsx', 'xls', 'csv'].includes(ext)) {
       if (typeof XLSX === 'undefined') throw new Error('Excel okuyucu yüklenemedi (internet bağlantınızı kontrol edin).');
@@ -1869,11 +2149,19 @@ async function translateTextOrDoc() {
     resmi: 'Resmi Evrak / Sipariş Formu (ciddi, hatasız teknik dil)'
   };
 
+  const canCacheText = !attachedFile && txt.length > 0 && txt.length <= CACHE_MAX_TEXT_LEN;
+  const textCacheKey = canCacheText
+    ? TranslationCache.makeKey(['text', src, dst, currentTone, isConciseModeEnabled() ? '1' : '0', txt])
+    : null;
+
   showStatus('textStatus', '⏳ Çevriliyor ve doğruluk sağlaması yapılıyor...', 'info');
   try {
-    const sys = `Sen HAFTranslate uzman tercümanısın. Kullanıcın Mısır'da çalışan tecrübeli bir Türk fermuar imalat ustasıdır.
+    let res = textCacheKey ? TranslationCache.get(textCacheKey) : null;
+    if (!res) {
+      const conciseRule = (currentTone !== 'resmi') ? getConciseInstruction() : '';
+      const sys = `Sen HAFTranslate uzman tercümanısın. Kullanıcın Mısır'da çalışan tecrübeli bir Türk fermuar imalat ustasıdır.
 - Fermuar terminolojisine hakimsin: kemik fermuar (Vislon / Molded Plastic / سحاب بلاستيكي مصبوب / سوستة عضم), naylon fermuar (Coil / سحاب نايلون / سوستة نايلون), metal fermuar, kürsör (slider / جرار), elcik (puller), separe (open-end / مفتوح), kapalı tip (closed-end / مقفول). Asla "kemik"i "bone" diye çevirme!
-- Eğer bir fotoğraf (tabela, fiş, evrak) geldiyse içindeki yazıyı eksiksiz oku ve istenen hedef dile çevir.
+- Eğer bir fotoğraf (tabela, fiş, evrak) geldiyse içindeki yazıyı eksiksiz oku ve istenen hedef dile çevir.${conciseRule}
 - Türkçe okunuş (phonetic_tr): Hedef dil Arapça ise Türkçe fonetik kurallarla yaz (Mısır ج -> g, ش -> ş, و -> v, خ -> h; asla sh/kh/w kullanma).
 - Sadece şu JSON formatında yanıt ver:
 {
@@ -1884,20 +2172,24 @@ async function translateTextOrDoc() {
   "usta_note": "Ustam diye hitap eden, güven veren 1-2 cümlelik sıcak not"
 }`;
 
-    const parts = [];
-    if (attachedFile && attachedFile.type === 'image') {
-      parts.push({ inlineData: { mimeType: attachedFile.mimeType, data: attachedFile.base64 } });
-    }
-    parts.push({
-      text: `Kaynak Dil: ${langNames[src]}\nHedef Dil: ${langNames[dst]}\nKullanım Yeri: ${toneLabels[currentTone]}\nMetin / Not: ${txt || '(Görseldeki yazıyı oku ve çevir)'}`
-    });
+      const parts = [];
+      if (attachedFile && attachedFile.type === 'image') {
+        parts.push({ inlineData: { mimeType: attachedFile.mimeType, data: attachedFile.base64 } });
+      }
+      parts.push({
+        text: `Kaynak Dil: ${langNames[src]}\nHedef Dil: ${langNames[dst]}\nKullanım Yeri: ${toneLabels[currentTone]}\nMetin / Not: ${txt || '(Görseldeki yazıyı oku ve çevir)'}`
+      });
 
-    const raw = await callGemini(parts, sys, 'application/json');
-    const res = JSON.parse(raw);
+      const raw = await callGemini(parts, sys, 'application/json');
+      res = JSON.parse(raw);
+      if (textCacheKey && (res.translation || '').trim()) {
+        TranslationCache.set(textCacheKey, res);
+      }
+    }
     lastTextResult = { ...res, src, dst, origText: txt || (attachedFile ? attachedFile.name : '') };
 
     const tMain = document.getElementById('tMain');
-    tMain.textContent = res.translation || '';
+    tMain.textContent = dst.startsWith('ar') ? toEasternArabicDigits(res.translation || '') : (res.translation || '');
     tMain.classList.toggle('rtl', dst.startsWith('ar'));
 
     const tPhon = document.getElementById('tPhonetic');
@@ -1936,7 +2228,7 @@ function speakTextResult() {
   if (!lastTextResult) return;
   SpeechManager.unlock();
   const lang = lastTextResult.dst.startsWith('ar') ? 'ar' : lastTextResult.dst === 'en' ? 'en' : 'tr';
-  SpeechManager.speak(lastTextResult.translation, lang);
+  SpeechManager.speakAlternating('text|' + lastTextResult.translation, lastTextResult.translation, lang);
 }
 
 // ===================== PER-TRANSLATION WARM CHAT =====================
@@ -2232,10 +2524,10 @@ function renderWordCard(item) {
         <span class="wc-cat">${escapeHtml(catLabel)}</span>
       </div>
       <div class="wc-read">${escapeHtml(item.trRead)}</div>
-      <div class="wc-ar">${escapeHtml(item.ar)}</div>
+      <div class="wc-ar">${escapeHtml(toEasternArabicDigits(item.ar))}</div>
       <div class="wc-foot">
-        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speak(${JSON.stringify(item.tts || item.ar)}, 'ar')">🔊 Oku</button>
-        <button class="btn btn-outline btn-sm" onclick="addFavItem(${JSON.stringify(item.tr)}, ${JSON.stringify(item.ar)}, ${JSON.stringify(item.trRead)})">⭐</button>
+        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speakAlternating('off|' + ${jsAttr(item.ar)}, ${jsAttr(item.tts || item.ar)}, 'ar')">🔊 Oku</button>
+        <button class="btn btn-outline btn-sm" onclick="addFavItem(${jsAttr(item.tr)}, ${jsAttr(item.ar)}, ${jsAttr(item.trRead)})">⭐</button>
       </div>
     </div>
   `;
@@ -2261,10 +2553,10 @@ function renderPhrases() {
     <div class="word-card">
       <div class="wc-tr">${escapeHtml(p.tr)}</div>
       <div class="wc-read">${escapeHtml(p.trRead)}</div>
-      <div class="wc-ar">${escapeHtml(p.ar)}</div>
+      <div class="wc-ar">${escapeHtml(toEasternArabicDigits(p.ar))}</div>
       <div class="wc-foot">
-        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speak(${JSON.stringify(p.ar)}, 'ar')">🔊 Sesli Oku</button>
-        <button class="btn btn-outline btn-sm" onclick="addFavItem(${JSON.stringify(p.tr)}, ${JSON.stringify(p.ar)}, ${JSON.stringify(p.trRead)})">⭐</button>
+        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speakAlternating('phr|' + ${jsAttr(p.ar)}, ${jsAttr(p.ar)}, 'ar')">🔊 Sesli Oku</button>
+        <button class="btn btn-outline btn-sm" onclick="addFavItem(${jsAttr(p.tr)}, ${jsAttr(p.ar)}, ${jsAttr(p.trRead)})">⭐</button>
       </div>
     </div>
   `).join('');
@@ -2328,13 +2620,119 @@ function renderFavs() {
     <div class="word-card">
       <div class="wc-tr">${escapeHtml(f.tr)}</div>
       ${f.trRead ? `<div class="wc-read">${escapeHtml(f.trRead)}</div>` : ''}
-      <div class="wc-ar">${escapeHtml(f.ar)}</div>
+      <div class="wc-ar">${escapeHtml(toEasternArabicDigits(f.ar))}</div>
       <div class="wc-foot">
-        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speak(${JSON.stringify(f.ar)}, 'ar')">🔊 Oku</button>
+        <button class="btn btn-primary btn-sm" onclick="SpeechManager.unlock(); SpeechManager.speakAlternating('fav|' + ${jsAttr(f.ar)}, ${jsAttr(f.ar)}, 'ar')">🔊 Oku</button>
         <button class="btn btn-outline btn-sm" onclick="deleteFav(${idx})">🗑️ Sil</button>
       </div>
     </div>
   `).join('');
+}
+
+// ===================== FEEDBACK (WEB3FORMS) =====================
+function openFeedback() {
+  const input = document.getElementById('feedbackInput');
+  const draft = localStorage.getItem(STORAGE_KEYS.feedbackDraft) || '';
+  if (input) input.value = draft;
+  hideStatus('feedbackStatus');
+  if (!navigator.onLine) {
+    showStatus('feedbackStatus', '📡 İnternet yok — yazdığın not taslak olarak saklanır, internet gelince tek tıkla gönderebilirsin.', 'warn');
+  }
+  document.getElementById('feedbackModal').classList.add('show');
+  setTimeout(() => { try { input?.focus(); } catch (_) {} }, 60);
+}
+
+function closeFeedback() {
+  document.getElementById('feedbackModal').classList.remove('show');
+}
+
+function saveFeedbackDraft() {
+  const val = document.getElementById('feedbackInput')?.value || '';
+  try {
+    if (val.trim()) localStorage.setItem(STORAGE_KEYS.feedbackDraft, val);
+    else localStorage.removeItem(STORAGE_KEYS.feedbackDraft);
+  } catch (_) {}
+}
+
+function buildFeedbackContext() {
+  const lines = [
+    `Sürüm: HAFTranslate v${APP_VERSION}`,
+    `Tarih: ${new Date().toLocaleString('tr-TR')}`,
+    `Modlar: Ortam=${voiceContext === 'is' ? 'İş' : 'Günlük'} | Ses=${voiceEngine === 'google' ? 'Google Filtreli' : 'Doğrudan Kayıt'} | Kısa/Net=${isConciseModeEnabled() ? 'Açık' : 'Kapalı'}`
+  ];
+  if (lastVoiceResult) {
+    lines.push('--- Son Sesli Çeviri ---');
+    lines.push(`Duyulan: ${String(lastVoiceResult.heard || '-').slice(0, 220)}`);
+    lines.push(`Çeviri: ${String(lastVoiceResult.translated || '-').slice(0, 220)}`);
+    if (lastVoiceResult.translated_fusha) {
+      lines.push(`Standart Arapça: ${String(lastVoiceResult.translated_fusha).slice(0, 220)}`);
+    }
+  }
+  if (lastTextResult) {
+    lines.push('--- Son Yazı / Evrak Çevirisi ---');
+    lines.push(`Yön: ${lastTextResult.src} -> ${lastTextResult.dst}`);
+    lines.push(`Kaynak: ${String(lastTextResult.origText || '-').slice(0, 220)}`);
+    lines.push(`Çeviri: ${String(lastTextResult.translation || '-').slice(0, 220)}`);
+  }
+  lines.push(`Cihaz: ${String(navigator.userAgent || '').slice(0, 140)}`);
+  return lines.join('\n');
+}
+
+async function sendFeedback() {
+  if (isSendingFeedback) return;
+  const input = document.getElementById('feedbackInput');
+  const btn = document.getElementById('btnSendFeedback');
+  const note = (input?.value || '').trim();
+
+  if (!note) {
+    showStatus('feedbackStatus', 'Önce ne olduğunu kısaca yaz babiş.', 'warn');
+    return;
+  }
+
+  saveFeedbackDraft();
+
+  if (!navigator.onLine) {
+    showStatus('feedbackStatus', '📡 İnternet yok — yazdığın not telefonda taslak olarak saklandı. İnternet gelince tekrar Gönder\'e basabilirsin.', 'warn');
+    return;
+  }
+
+  isSendingFeedback = true;
+  if (btn) btn.disabled = true;
+  showStatus('feedbackStatus', '⏳ Gönderiliyor...', 'info');
+
+  try {
+    const fullMessage = `Babişin Notu:\n${note}\n\n====================\n${buildFeedbackContext()}`;
+    const payload = {
+      access_key: WEB3FORMS_ACCESS_KEY,
+      subject: `HAFTranslate v${APP_VERSION} — Geri Bildirim`,
+      from_name: 'HAFTranslate',
+      botcheck: Boolean(document.getElementById('feedbackBotcheck')?.checked),
+      message: fullMessage
+    };
+
+    const resp = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.success) {
+      throw new Error(data.message || ('Gönderim hatası: ' + resp.status));
+    }
+
+    if (input) input.value = '';
+    try { localStorage.removeItem(STORAGE_KEYS.feedbackDraft); } catch (_) {}
+    showStatus('feedbackStatus', '✅ Sorun deeel... hallederizzz', 'info');
+  } catch (err) {
+    showStatus('feedbackStatus', 'Gönderilemedi (notun taslak olarak saklandı): ' + (err.message || 'Bağlantı hatası'), 'err');
+  } finally {
+    isSendingFeedback = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
 // ===================== SETTINGS & UTILS =====================
@@ -2345,9 +2743,24 @@ function switchMainTab(tab) {
   document.getElementById('tabText').classList.toggle('hidden', tab !== 'text');
 }
 
+function updateCacheCountUI() {
+  const el = document.getElementById('cacheCountText');
+  if (el) el.textContent = `Kayıtlı cümle: ${TranslationCache.count()} / ${CACHE_MAX_ITEMS}`;
+}
+function clearTranslationCacheUI() {
+  TranslationCache.clear();
+  updateCacheCountUI();
+}
+function saveConcisePref() {
+  const checked = document.getElementById('conciseModeCheck').checked;
+  localStorage.setItem(STORAGE_KEYS.conciseMode, checked ? '1' : '0');
+}
 function openSettings() {
   document.getElementById('apiKeyInput').value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+  document.getElementById('backupApiKeyInput').value = localStorage.getItem(STORAGE_KEYS.backupApiKey) || '';
+  document.getElementById('conciseModeCheck').checked = isConciseModeEnabled();
   document.getElementById('rateSelect').value = localStorage.getItem(STORAGE_KEYS.rate) || '0.92';
+  updateCacheCountUI();
   populateVoiceSelects();
   SpeechManager.checkArabicAvailability();
   document.getElementById('settingsModal').classList.add('show');
@@ -2363,6 +2776,8 @@ function saveVoicePrefs() {
 }
 function saveSettings() {
   localStorage.setItem(STORAGE_KEYS.apiKey, document.getElementById('apiKeyInput').value.trim());
+  localStorage.setItem(STORAGE_KEYS.backupApiKey, document.getElementById('backupApiKeyInput').value.trim());
+  saveConcisePref();
   saveVoicePrefs();
   closeSettings();
 }
@@ -2375,8 +2790,17 @@ function showStatus(id, msg, type = 'info') {
 function hideStatus(id) {
   document.getElementById(id).classList.remove('show');
 }
+function toEasternArabicDigits(str) {
+  return String(str || '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+}
+function toWesternDigits(str) {
+  return String(str || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+}
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function jsAttr(val) {
+  return escapeHtml(JSON.stringify(val || ''));
 }
 function copyText(text) {
   if (!text) return;
@@ -2389,6 +2813,48 @@ function blobToBase64(blob) {
     r.onerror = reject;
     r.readAsDataURL(blob);
   });
+}
+
+async function compressImageFile(file, maxDim = 1280, quality = 0.78) {
+  const origKb = Math.max(1, Math.round(file.size / 1024));
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = url;
+    });
+    URL.revokeObjectURL(url);
+
+    let { naturalWidth: w, naturalHeight: h } = img;
+    if (w > maxDim || h > maxDim) {
+      if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+      else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    const base64 = dataUrl.split(',')[1] || '';
+    const compBytes = Math.round((base64.length * 3) / 4);
+    const compKb = Math.max(1, Math.round(compBytes / 1024));
+
+    if (compBytes < file.size) {
+      return { base64, mimeType: 'image/jpeg', kb: compKb, wasCompressed: true };
+    }
+    const origBase64 = await blobToBase64(file);
+    return { base64: origBase64, mimeType: file.type || 'image/jpeg', kb: origKb, wasCompressed: false };
+  } catch (_) {
+    const origBase64 = await blobToBase64(file);
+    return { base64: origBase64, mimeType: file.type || 'image/jpeg', kb: origKb, wasCompressed: false };
+  }
 }
 
 function updateOnlineUI() {
