@@ -404,6 +404,43 @@
       border-radius: 10px;
       margin: 4px 0 10px;
     }
+
+    .v-dialect-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 2px;
+      letter-spacing: 0.2px;
+    }
+    .v-fusha-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+    }
+    .v-fusha-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .v-fusha-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--green-dark);
+    }
+    .v-fusha-text {
+      direction: rtl;
+      text-align: right;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
     .res-actions {
       display: flex;
       gap: 8px;
@@ -841,8 +878,16 @@
             <span id="uncertainText">Ses tam net değildi; en yakın tahmin verildi. Emin olmak için tekrar söylenebilir.</span>
           </div>
           <div id="vOrig" class="res-orig"></div>
+          <div id="vDialectLabel" class="v-dialect-label hidden">🇪🇬 Mısır Ağzı (Konuşma)</div>
           <div id="vMain" class="res-main"></div>
           <div id="vPhonetic" class="res-phonetic hidden"></div>
+          <div id="vFushaBox" class="v-fusha-box hidden">
+            <div class="v-fusha-head">
+              <span class="v-fusha-label">🇸🇦 Standart Arapça (Fusha)</span>
+              <button class="btn btn-outline btn-sm" style="padding:4px 10px;font-size:12px;" onclick="speakFushaResult()">🔊 Dinle</button>
+            </div>
+            <div id="vFushaText" class="v-fusha-text"></div>
+          </div>
           <div class="res-actions">
             <button class="btn btn-primary btn-sm" onclick="replayVoiceResult()">🔊 Tekrar Dinle</button>
             <button class="btn btn-soft btn-sm" onclick="saveCurrentVoiceToFav()">⭐ Rehbere Kaydet</button>
@@ -1424,16 +1469,21 @@ async function translateVoiceTranscript(heardText, lang) {
       : 'Bağlam: Mısır\'da günlük sosyal hayat, çarşı, pazar, taksi, restoran, günlük sohbet. Fermuar terimi uydurma.';
 
     const direction = lang === 'tr'
-      ? 'Konuşan kişi TÜRKÇE konuştu. Bunu doğal, samimi KAHİRE MISIR ARAPÇASINA (Ammiya) çevir.'
+      ? 'Konuşan kişi TÜRKÇE konuştu. Bunu temiz, kibar ve dengeli KAHİRE MISIR ARAPÇASINA (beyaz Ammiya — ağır sokak argosu olmadan, hem yaşlıların hem gençlerin rahat anladığı doğal konuşma) çevir.'
       : 'Konuşan kişi MISIR ARAPÇASI (veya Arapça) konuştu. Bunu doğal, anlaşılır TÜRKÇEYE çevir.';
 
     const sys = `Sen HAFTranslate sesli tercümanısın. ${domainPrompt}
 ${direction}
 KURALLAR:
 - Girdi, gürültülü bir fabrika veya sokak ortamından ses tanıma ile gelmiştir. Küçük harf/telaffuz hatalarını bağlama göre akıllıca toparla, ama cümle tamamen anlamsız ve gürültü kaynaklıysa ASLA kafandan alakasız cümle uydurma; en yakın tahmini verip "uncertain": true yap.
-- Türkçe okunuş (phonetic_tr): Arapçaya çevrilirken MUTLAKA doldur: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+- Hedef Arapça ise:
+  1) "translated": Ekranda gösterilecek temiz, harekesiz Mısır Arapçası (Ammiya).
+  2) "tts_text": Aynı Mısır Arapçası cümlesinin, Android Arapça ses motorunun doğru ve akıcı telaffuz edebilmesi için stratejik harekelerle (َ ِ ُ ْ ّ) yazılmış hali.
+  3) "translated_fusha": Aynı cümlenin gençlerin ekranda okuyabileceği temiz, doğal Standart Arapça (Fusha) karşılığı.
+  4) "phonetic_tr": Mısır Arapçasının Türkçe okunuşu: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+- Hedef Türkçe ise "tts_text", "translated_fusha" ve "phonetic_tr" alanlarını boş ("") bırak.
 - Sadece şu JSON formatında yanıt ver:
-{"heard":"düzeltilmiş orijinal metin","translated":"çeviri","phonetic_tr":"Arapça çıktının Türkçe okunuşu (hedef Türkçe ise boş bırak)","uncertain":false,"uncertain_note":"","no_speech":false}`;
+{"heard":"düzeltilmiş orijinal metin","translated":"çeviri","tts_text":"","translated_fusha":"","phonetic_tr":"","uncertain":false,"uncertain_note":"","no_speech":false}`;
 
     const raw = await callGemini([
       { text: `Ses tanımadan gelen metin: "${heardText}"` }
@@ -1602,18 +1652,23 @@ async function processVoiceBlob(blob, lang) {
       : 'Bağlam: Mısır\'da günlük sosyal hayat, çarşı, pazar, taksi, restoran, günlük sohbet. Fermuar terimi uydurma.';
 
     const direction = lang === 'tr'
-      ? 'Kullanıcı TÜRKÇE konuştu. Bunu doğal, samimi KAHİRE MISIR ARAPÇASINA (Ammiya) çevir.'
+      ? 'Kullanıcı TÜRKÇE konuştu. Bunu temiz, kibar ve dengeli KAHİRE MISIR ARAPÇASINA (beyaz Ammiya — ağır sokak argosu olmadan, hem yaşlıların hem gençlerin rahat anladığı doğal konuşma) çevir.'
       : 'Karşıdaki kişi MISIR ARAPÇASI (veya Arapça) konuştu. Bunu doğal, anlaşılır TÜRKÇEYE çevir.';
 
     const sys = `Sen HAFTranslate sesli tercümanısın. ${domainPrompt}
 ${direction}
 GÜRÜLTÜ VE UYDURMA KORUMASI (ÇOK ÖNEMLİ):
 - Kayıt gürültülü bir fabrika/makine veya sokak ortamından geliyor olabilir. SADECE mikrofona en yakın insan sesine odaklan; arka plan makine uğultusunu tamamen yok say.
-- Eğer kayıtta anlaşılır bir insan konuşması yoksa veya gürültü konuşmayı tamamen bastırıyorsa ASLA cümle uydurma (halüsinasyon yapma)! Bu durumda "no_speech": true, "heard": "", "translated": "", "uncertain": true, "uncertain_note": "Ses gürültüden anlaşılamadı, mikrofona biraz daha yakın konuşup tekrar deneyin." döndür.
+- Eğer kayıtta anlaşılır bir insan konuşması yoksa veya gürültü konuşmayı tamamen bastırıyorsa ASLA cümle uydurma (halüsinasyon yapma)! Bu durumda "no_speech": true, "heard": "", "translated": "", "tts_text": "", "translated_fusha": "", "phonetic_tr": "", "uncertain": true, "uncertain_note": "Ses gürültüden anlaşılamadı, mikrofona biraz daha yakın konuşup tekrar deneyin." döndür.
 - Konuşma kısmen duyuluyor ama emin değilsen en yakın tahmini yaz ve "uncertain": true yap.
-- Türkçe okunuş (phonetic_tr): Arapçaya çevrilirken MUTLAKA doldurulmalı: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+- Hedef Arapça ise:
+  1) "translated": Ekranda gösterilecek temiz, harekesiz Mısır Arapçası (Ammiya).
+  2) "tts_text": Aynı Mısır Arapçası cümlesinin, Android Arapça ses motorunun doğru ve akıcı telaffuz edebilmesi için stratejik harekelerle (َ ِ ُ ْ ّ) yazılmış hali.
+  3) "translated_fusha": Aynı cümlenin gençlerin ekranda okuyabileceği temiz, doğal Standart Arapça (Fusha) karşılığı.
+  4) "phonetic_tr": Mısır Arapçasının Türkçe okunuşu: Mısır "ج" harfini daima "g", "ش" harfini "ş", "و" harfini "v", "خ" harfini "h" olarak yaz (asla sh, kh, w kullanma).
+- Hedef Türkçe ise "tts_text", "translated_fusha" ve "phonetic_tr" alanlarını boş ("") bırak.
 - Sadece şu JSON formatında yanıt ver:
-{"heard":"duyulan metin","translated":"çeviri","phonetic_tr":"Arapça çıktının Türkçe okunuşu (hedef Türkçe ise boş bırak)","uncertain":false,"uncertain_note":"","no_speech":false}`;
+{"heard":"duyulan metin","translated":"çeviri","tts_text":"","translated_fusha":"","phonetic_tr":"","uncertain":false,"uncertain_note":"","no_speech":false}`;
 
     const raw = await callGemini([
       { inlineData: { mimeType: blob.type || 'audio/webm', data: base64 } },
@@ -1637,6 +1692,8 @@ function renderVoiceResult(res, lang) {
   lastVoiceResult = { ...res, targetLang: lang === 'tr' ? 'ar' : 'tr' };
 
   document.getElementById('vOrig').textContent = (lang === 'tr' ? 'Duyulan (TR): ' : 'Duyulan (AR): ') + (res.heard || '—');
+  document.getElementById('vDialectLabel').classList.toggle('hidden', lang !== 'tr');
+
   const vMain = document.getElementById('vMain');
   vMain.textContent = res.translated || '';
   vMain.classList.toggle('rtl', lang === 'tr');
@@ -1647,6 +1704,15 @@ function renderVoiceResult(res, lang) {
     vPhon.classList.remove('hidden');
   } else {
     vPhon.classList.add('hidden');
+  }
+
+  const fushaBox = document.getElementById('vFushaBox');
+  const fushaTxt = document.getElementById('vFushaText');
+  if (lang === 'tr' && (res.translated_fusha || '').trim()) {
+    fushaTxt.textContent = res.translated_fusha.trim();
+    fushaBox.classList.remove('hidden');
+  } else {
+    fushaBox.classList.add('hidden');
   }
 
   const uBadge = document.getElementById('uncertainBadge');
@@ -1660,14 +1726,24 @@ function renderVoiceResult(res, lang) {
   document.getElementById('voiceResult').classList.add('show');
   hideStatus('voiceStatus');
 
-  // Auto-speak result
-  SpeechManager.speak(res.translated, lang === 'tr' ? 'ar' : 'tr');
+  // Auto-speak result (use vowelled tts_text for Arabic so Android TTS reads cleanly)
+  const speakText = lang === 'tr' ? ((res.tts_text || '').trim() || res.translated) : res.translated;
+  SpeechManager.speak(speakText, lang === 'tr' ? 'ar' : 'tr');
 }
 
 function replayVoiceResult() {
   if (!lastVoiceResult) return;
   SpeechManager.unlock();
-  SpeechManager.speak(lastVoiceResult.translated, lastVoiceResult.targetLang);
+  const textToRead = lastVoiceResult.targetLang === 'ar'
+    ? ((lastVoiceResult.tts_text || '').trim() || lastVoiceResult.translated)
+    : lastVoiceResult.translated;
+  SpeechManager.speak(textToRead, lastVoiceResult.targetLang);
+}
+
+function speakFushaResult() {
+  if (!lastVoiceResult || !(lastVoiceResult.translated_fusha || '').trim()) return;
+  SpeechManager.unlock();
+  SpeechManager.speak(lastVoiceResult.translated_fusha.trim(), 'ar');
 }
 
 // ===================== TAB 2: TEXT, CAMERA & DOCUMENTS =====================
