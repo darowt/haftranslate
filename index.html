@@ -849,6 +849,26 @@
     .footer-fb-btn:hover { border-color: var(--green); }
     .footer-fb-btn:active { transform: scale(0.94); }
 
+
+    /* Tavla Fullscreen Overlay */
+    .tavla-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #183026;
+      z-index: 120;
+    }
+    .tavla-overlay.show { display: block; }
+    .tavla-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #284c3e;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -1049,6 +1069,7 @@
     <footer class="app-footer">
       <span>HAFTranslate • Sürüm 3.0</span>
       <button type="button" class="footer-fb-btn" onclick="openFeedback()" title="Geri bildirim gönder" aria-label="Geri bildirim gönder">✉️</button>
+      <button type="button" class="footer-fb-btn" onclick="openTavla()" title="Tavla Oyna" aria-label="Tavla Oyna">🎲</button>
     </footer>
   </main>
 
@@ -1194,6 +1215,11 @@
         <button type="button" id="btnSendFeedback" class="btn btn-primary" onclick="sendFeedback()">Gönder</button>
       </div>
     </div>
+  </div>
+
+  <!-- ==================== TAVLA FULLSCREEN OVERLAY ==================== -->
+  <div id="tavlaOverlay" class="tavla-overlay">
+    <iframe id="tavlaFrame" class="tavla-frame" title="Klasik Türk Tavlası" allow="fullscreen"></iframe>
   </div>
 
 <script>
@@ -2860,6 +2886,99 @@ async function compressImageFile(file, maxDim = 1280, quality = 0.78) {
 function updateOnlineUI() {
   document.getElementById('offlineBar').classList.toggle('show', !navigator.onLine);
 }
+
+// ===================== TAVLA GAME (AUTO-LANDSCAPE & PORTRAIT RETURN) =====================
+let tavlaOpen = false;
+let tavlaLoaded = false;
+
+async function lockOrientationSafe(mode) {
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      await screen.orientation.lock(mode);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function unlockOrientationSafe() {
+  try {
+    if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+      screen.orientation.unlock();
+    }
+  } catch (_) {}
+}
+
+async function openTavla() {
+  SpeechManager.stop();
+  const overlay = document.getElementById('tavlaOverlay');
+  const frame = document.getElementById('tavlaFrame');
+  if (!overlay || !frame) return;
+
+  if (!tavlaLoaded) {
+    frame.src = './tavla.html';
+    tavlaLoaded = true;
+  }
+
+  overlay.classList.add('show');
+  document.body.style.overflow = 'hidden';
+  tavlaOpen = true;
+
+  // Push history entry so Android hardware/gesture Back returns to HAFTranslate
+  try { history.pushState({ hafTavla: true }, ''); } catch (_) {}
+
+  // On Android Chrome / PWA, requesting fullscreen inside user click enables automatic landscape lock
+  const isMobileTouch = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 820;
+  if (isMobileTouch) {
+    try {
+      const reqFs = overlay.requestFullscreen || overlay.webkitRequestFullscreen;
+      if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        await reqFs.call(overlay);
+      }
+    } catch (_) {}
+    await lockOrientationSafe('landscape');
+  }
+}
+
+async function closeTavla(fromPopState = false) {
+  if (!tavlaOpen) return;
+  tavlaOpen = false;
+
+  const overlay = document.getElementById('tavlaOverlay');
+  if (overlay) overlay.classList.remove('show');
+  document.body.style.overflow = '';
+
+  // Return to portrait cleanly, then unlock so normal phone rotation remains available
+  try {
+    await lockOrientationSafe('portrait-primary');
+  } catch (_) {}
+
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+      await document.webkitExitFullscreen();
+    }
+  } catch (_) {}
+
+  unlockOrientationSafe();
+
+  if (!fromPopState && history.state && history.state.hafTavla) {
+    try { history.back(); } catch (_) {}
+  }
+}
+
+window.addEventListener('message', (ev) => {
+  if (ev.data === 'haf-close-tavla') {
+    closeTavla(false);
+  }
+});
+
+window.addEventListener('popstate', () => {
+  if (tavlaOpen) {
+    closeTavla(true);
+  }
+});
 
 // ===================== BOOTSTRAP & SERVICE WORKER =====================
 window.addEventListener('online', updateOnlineUI);
