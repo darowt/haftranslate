@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Klasik Türk Tavlası</title>
 <style>
   :root {
@@ -17,6 +19,18 @@
     --gold: #f5c542;
     --topbar-bg: #183026;
     --topbar-border: #2f5b49;
+
+    /* Dynamically synced by ResizeObserver / syncLayout() */
+    --app-h: 100dvh;
+    --checker-size: 32px;
+    --bar-checker-size: 26px;
+    --tray-w: 38px;
+    --bar-w: 36px;
+    --tray-chip-h: 6px;
+    --die-size: 34px;
+    --pip-size: 6px;
+    --btn-h: 34px;
+    --btn-fs: 14px;
   }
 
   * {
@@ -29,9 +43,12 @@
   }
 
   html, body {
+    position: fixed;
+    inset: 0;
     width: 100%;
-    height: 100dvh;
+    height: var(--app-h);
     overflow: hidden;
+    overscroll-behavior: none;
     background: var(--bg-outer);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     color: #eef5f0;
@@ -39,23 +56,28 @@
   }
 
   #app {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: var(--app-h);
     display: flex;
     flex-direction: column;
-    width: 100%;
-    height: 100dvh;
+    overflow: hidden;
   }
 
   /* ===== TOP BAR ===== */
   .topbar {
-    height: 54px;
-    min-height: 54px;
+    height: 50px;
+    min-height: 50px;
+    flex-shrink: 0;
     background: var(--topbar-bg);
     border-bottom: 2px solid var(--topbar-border);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 10px;
-    gap: 8px;
+    padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+    padding-top: env(safe-area-inset-top);
+    gap: 6px;
     z-index: 30;
     position: relative;
   }
@@ -63,12 +85,14 @@
   .player-pill {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     background: rgba(255,255,255,0.06);
     border: 1.5px solid rgba(255,255,255,0.12);
-    border-radius: 10px;
-    padding: 4px 10px;
+    border-radius: 9px;
+    padding: 3px 9px;
     transition: border-color 0.2s, box-shadow 0.2s;
+    min-width: 0;
+    flex-shrink: 1;
   }
   .player-pill.active-turn {
     border-color: var(--gold);
@@ -77,8 +101,8 @@
   }
 
   .checker-mini {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     flex-shrink: 0;
   }
@@ -94,9 +118,9 @@
   }
 
   .bot-avatar-sm {
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
     object-fit: cover;
     border: 2px solid rgba(255,255,255,0.3);
     background: #f5e6cc;
@@ -110,67 +134,70 @@
     display: flex;
     flex-direction: column;
     line-height: 1.15;
+    min-width: 0;
   }
   .pill-name {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     white-space: nowrap;
   }
   .diff-badge {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
     background: rgba(245,197,66,0.2);
     color: var(--gold);
-    padding: 1px 5px;
+    padding: 1px 4px;
     border-radius: 4px;
   }
   .pill-sub {
-    font-size: 11px;
+    font-size: 10.5px;
     color: #b4cec0;
     white-space: nowrap;
   }
   .score-num {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 800;
     color: #fff;
-    min-width: 18px;
+    min-width: 16px;
     text-align: center;
-    padding-left: 4px;
+    padding-left: 3px;
   }
 
   .center-hud {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
     position: relative;
+    min-width: 0;
   }
 
   /* 8-bit style speech bubble */
   .speech-bubble {
     position: absolute;
-    top: 52px;
+    top: calc(100% + 7px);
     left: 50%;
     transform: translateX(-50%) scale(0.92);
     background: #ffffff;
     color: #161c18;
-    border: 3px solid #1e2a23;
-    box-shadow: 4px 4px 0px rgba(0,0,0,0.45);
-    padding: 7px 12px;
+    border: 2.5px solid #1e2a23;
+    box-shadow: 3px 3px 0px rgba(0,0,0,0.45);
+    padding: 6px 10px;
     border-radius: 6px;
     font-family: "Courier New", Courier, monospace;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
-    line-height: 1.3;
-    max-width: 270px;
-    min-width: 140px;
+    line-height: 1.25;
+    width: max-content;
+    max-width: min(260px, 72vw);
+    min-width: 120px;
     text-align: center;
     z-index: 60;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transition: opacity 0.18s ease, transform 0.18s ease;
   }
   .speech-bubble.show {
     opacity: 1;
@@ -180,20 +207,20 @@
   .speech-bubble::before {
     content: "";
     position: absolute;
-    top: -10px;
+    top: -9px;
     left: 50%;
     transform: translateX(-50%);
-    border-width: 0 8px 10px 8px;
+    border-width: 0 7px 9px 7px;
     border-style: solid;
     border-color: transparent transparent #1e2a23 transparent;
   }
   .speech-bubble::after {
     content: "";
     position: absolute;
-    top: -6px;
+    top: -5px;
     left: 50%;
     transform: translateX(-50%);
-    border-width: 0 6px 7px 6px;
+    border-width: 0 5px 6px 5px;
     border-style: solid;
     border-color: transparent transparent #ffffff transparent;
   }
@@ -201,15 +228,16 @@
   .controls {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    flex-shrink: 0;
   }
   .top-btn {
     background: #274c3d;
     color: #edf5f0;
     border: 1.5px solid #3c6e59;
-    border-radius: 8px;
-    padding: 7px 11px;
-    font-size: 12.5px;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     transition: background 0.15s, transform 0.1s;
@@ -222,12 +250,12 @@
     color: #f5c542;
     border: 1.5px solid #467a63;
     border-radius: 8px;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 900;
     line-height: 1;
     cursor: pointer;
@@ -236,8 +264,8 @@
   }
   .back-btn:active { transform: scale(0.93); }
   .back-btn:hover { background: #2c5947; }
-  @media (max-height: 440px) {
-    .back-btn { width: 32px; height: 32px; font-size: 16px; }
+  @media (max-height: 480px) {
+    .back-btn { width: 30px; height: 30px; font-size: 15px; border-radius: 6px; }
   }
 
   .top-btn:disabled {
@@ -246,90 +274,116 @@
     transform: none;
   }
 
-  /* ===== BOARD AREA ===== */
+  /* ===== BOARD STAGE (100% LOCKED GEOMETRY) ===== */
   .stage {
     flex: 1;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 8px 12px;
-    min-height: 0;
+    padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    overflow: hidden;
     position: relative;
   }
 
   .board-frame {
+    /* Exact pixel width & height set by syncLayout() so it ALWAYS fits cleanly */
     width: 100%;
-    max-width: 1060px;
     height: 100%;
-    max-height: 660px;
     background: var(--bg-frame);
     border-radius: 8px;
-    padding: 8px;
+    padding: 6px;
     display: flex;
-    gap: 8px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.06);
+    gap: 6px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.06);
     position: relative;
+    overflow: hidden;
   }
 
-  /* Left bear-off tray (matches PlayOK left gutter) */
+  /* Left bear-off tray (fixed 50/50 grid, zero overflow even at 15 chips) */
   .bearoff-tray {
-    width: 52px;
-    min-width: 44px;
+    width: var(--tray-w);
+    min-width: var(--tray-w);
+    max-width: var(--tray-w);
+    height: 100%;
     background: #192f26;
     border-radius: 5px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 6px 5px;
-    gap: 8px;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 4px 3px;
+    gap: 6px;
     position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
   }
   .tray-half {
-    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
     border-radius: 4px;
-    background: rgba(0,0,0,0.18);
+    background: rgba(0,0,0,0.2);
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 4px 3px;
-    gap: 2px;
+    padding: 3px 2px;
+    overflow: hidden;
     position: relative;
     transition: background 0.15s, box-shadow 0.15s;
   }
-  .tray-half.top { justify-content: flex-start; }
-  .tray-half.bottom { justify-content: flex-end; }
+  .tray-half.top { flex-direction: column; }
+  .tray-half.bottom { flex-direction: column-reverse; }
   .tray-half.valid-target {
     background: rgba(245, 197, 66, 0.25);
-    box-shadow: inset 0 0 0 2.5px var(--gold), 0 0 14px rgba(245, 197, 66, 0.45);
+    box-shadow: inset 0 0 0 2px var(--gold), 0 0 12px rgba(245, 197, 66, 0.45);
     cursor: pointer;
   }
+  .tray-chips {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    overflow: hidden;
+  }
+  .tray-half.top .tray-chips { justify-content: flex-start; }
+  .tray-half.bottom .tray-chips { justify-content: flex-end; }
   .tray-chip {
-    width: 84%;
-    height: 10px;
-    border-radius: 3px;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    width: 86%;
+    height: var(--tray-chip-h);
+    min-height: 3px;
+    border-radius: 2px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.45);
   }
   .tray-chip.red {
     background: linear-gradient(180deg, #ff4b40, #c8140d);
-    border: 1px solid #ff8880;
+    border: 0.5px solid #ff8880;
   }
   .tray-chip.white {
     background: linear-gradient(180deg, #ffffff, #cfcfcf);
-    border: 1px solid #ffffff;
+    border: 0.5px solid #ffffff;
   }
   .tray-count {
-    position: absolute;
-    font-size: 11px;
+    height: 15px;
+    line-height: 15px;
+    flex-shrink: 0;
+    font-size: 10px;
     font-weight: 800;
-    color: rgba(255,255,255,0.65);
+    color: rgba(255,255,255,0.72);
     pointer-events: none;
+    text-align: center;
   }
-  .tray-half.top .tray-count { bottom: 3px; }
-  .tray-half.bottom .tray-count { top: 3px; }
 
-  /* Playing field */
+  /* Playing field — STRICT GRID GEOMETRY */
   .board-inner {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
     display: flex;
     background: var(--bg-board);
     border-radius: 4px;
@@ -337,72 +391,85 @@
     overflow: hidden;
   }
 
+  /* Each half is a STRICT 50% / 50% grid. Checkers NEVER affect row heights! */
   .board-half {
     flex: 1;
-    display: flex;
-    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
     position: relative;
+    overflow: hidden;
   }
 
   .half-row {
-    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     position: relative;
+    overflow: hidden;
   }
 
-  /* Center bar */
+  /* Center bar — STRICT 50% / 50% grid */
   .center-bar {
-    width: 48px;
-    min-width: 38px;
+    width: var(--bar-w);
+    min-width: var(--bar-w);
+    max-width: var(--bar-w);
+    height: 100%;
     background: var(--bg-bar);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 3px;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 6px 2px;
+    gap: 4px;
     position: relative;
     z-index: 5;
+    flex-shrink: 0;
     box-shadow: inset 2px 0 6px rgba(0,0,0,0.35), inset -2px 0 6px rgba(0,0,0,0.35);
+    overflow: hidden;
   }
   .bar-slot {
-    flex: 1;
     width: 100%;
+    height: 100%;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    border-radius: 6px;
+    border-radius: 5px;
     cursor: default;
+    overflow: hidden;
     transition: background 0.15s;
   }
   .bar-slot.selectable {
     cursor: pointer;
-    background: rgba(245,197,66,0.14);
+    background: rgba(245,197,66,0.16);
   }
   .bar-slot.selected {
-    background: rgba(245,197,66,0.3);
+    background: rgba(245,197,66,0.32);
     box-shadow: inset 0 0 0 2px var(--gold);
   }
 
-  /* Points (Triangles) */
+  /* Points (Triangles) — 100% locked cell size */
   .point {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     cursor: default;
-    overflow: visible;
   }
-  .point.top { justify-content: flex-start; padding-top: 2px; }
-  .point.bottom { justify-content: flex-end; padding-bottom: 2px; }
 
   .point-tri {
     position: absolute;
     left: 4%;
     width: 92%;
-    height: 88%;
+    height: 85%;
     pointer-events: none;
     z-index: 1;
     transition: filter 0.15s;
@@ -421,165 +488,183 @@
   .point.selectable { cursor: pointer; }
   .point.selectable:hover .point-tri { filter: brightness(1.14); }
   .point.selected .point-tri {
-    filter: brightness(1.3);
-    box-shadow: inset 0 0 12px var(--gold);
+    filter: brightness(1.28);
   }
 
   .point.valid-target {
     cursor: pointer;
-    background: rgba(245, 197, 66, 0.14);
+    background: rgba(245, 197, 66, 0.16);
+    box-shadow: inset 0 0 0 1.5px rgba(245, 197, 66, 0.45);
   }
   .point.valid-target .point-tri {
     filter: brightness(1.22);
   }
 
-  /* Target indicator dot for big fingers */
+  /* Target indicator dot scaled to checker size */
   .target-dot {
     position: absolute;
-    width: 24px;
-    height: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max(14px, calc(var(--checker-size) * 0.56));
+    height: max(14px, calc(var(--checker-size) * 0.56));
     border-radius: 50%;
-    background: rgba(245, 197, 66, 0.9);
-    border: 3px solid #fff;
-    box-shadow: 0 0 12px rgba(245, 197, 66, 0.95);
+    background: rgba(245, 197, 66, 0.94);
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 0 10px rgba(245, 197, 66, 0.95);
     z-index: 15;
     pointer-events: none;
     animation: pulseDot 0.9s infinite ease-in-out;
   }
-  .point.top .target-dot { bottom: 10%; }
-  .point.bottom .target-dot { top: 10%; }
+  .point.top .target-dot { bottom: 6%; }
+  .point.bottom .target-dot { top: 6%; }
 
   @keyframes pulseDot {
-    0%, 100% { transform: scale(0.9); opacity: 0.85; }
-    50% { transform: scale(1.12); opacity: 1; }
+    0%, 100% { transform: translateX(-50%) scale(0.9); opacity: 0.85; }
+    50% { transform: translateX(-50%) scale(1.12); opacity: 1; }
   }
 
-  /* Checkers stack */
+  /* Checkers column — ABSOLUTELY POSITIONED, ZERO LAYOUT REFLOW */
   .checkers-col {
-    position: relative;
+    position: absolute;
+    inset: 0;
     z-index: 3;
-    width: 100%;
-    height: 92%;
     display: flex;
     flex-direction: column;
     align-items: center;
+    padding: 2px 0;
     pointer-events: none;
+    overflow: hidden;
   }
   .point.top .checkers-col { justify-content: flex-start; }
   .point.bottom .checkers-col { justify-content: flex-end; }
 
   .checker {
-    width: min(82%, 48px);
-    aspect-ratio: 1 / 1;
+    width: var(--checker-size);
+    height: var(--checker-size);
     border-radius: 50%;
     position: relative;
     flex-shrink: 0;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
-    font-weight: 800;
   }
+  .bar-slot .checker {
+    width: var(--bar-checker-size);
+    height: var(--bar-checker-size);
+  }
+
   .checker.red {
     background: radial-gradient(circle at 32% 28%, #ff6b61 0%, #ea1c12 52%, #9e0a04 100%);
-    box-shadow: 0 3px 5px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -2px 4px rgba(80,0,0,0.6);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -2px 3px rgba(80,0,0,0.6);
     color: #fff;
   }
   .checker.red::after {
     content: "";
     position: absolute;
-    inset: 14%;
+    inset: 15%;
     border-radius: 50%;
     border: 1.5px solid rgba(255,255,255,0.22);
-    box-shadow: inset 0 1px 3px rgba(0,0,0,0.3);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.3);
   }
   .checker.white {
     background: radial-gradient(circle at 32% 28%, #ffffff 0%, #eaeaea 55%, #b5b5b5 100%);
-    box-shadow: 0 3px 5px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(0,0,0,0.25);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -2px 3px rgba(0,0,0,0.25);
     color: #222;
   }
   .checker.white::after {
     content: "";
     position: absolute;
-    inset: 14%;
+    inset: 15%;
     border-radius: 50%;
     border: 1.5px solid rgba(0,0,0,0.12);
-    box-shadow: inset 0 1px 3px rgba(0,0,0,0.12);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.12);
   }
 
   .checker.selected-checker {
-    box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(245, 197, 66, 0.95);
-    transform: scale(1.07);
+    box-shadow: 0 0 0 2.5px var(--gold), 0 0 12px rgba(245, 197, 66, 0.95);
+    transform: scale(1.06);
     z-index: 12;
   }
   .checker.last-moved {
-    box-shadow: 0 0 0 2.5px #6ee7b7, 0 3px 8px rgba(0,0,0,0.55);
+    box-shadow: 0 0 0 2px #6ee7b7, 0 2px 6px rgba(0,0,0,0.55);
   }
   .checker-badge {
     position: relative;
     z-index: 2;
-    font-size: 13px;
+    font-size: max(10px, calc(var(--checker-size) * 0.42));
     font-weight: 900;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.45);
   }
 
-  /* Center overlay (Action Button + Dice) */
+  /* Center overlay (Action Button sits cleanly inside the central corridor) */
   .center-overlay {
     position: absolute;
     top: 50%;
-    left: 0;
-    right: 0;
-    transform: translateY(-50%);
+    left: 50%;
+    transform: translate(-50%, -50%);
     display: flex;
     align-items: center;
     justify-content: center;
     pointer-events: none;
-    z-index: 20;
+    z-index: 22;
   }
 
   .action-btn {
     pointer-events: auto;
     background: var(--btn-red);
     color: #ffffff;
-    border: 2.5px solid #ffffff;
-    padding: 10px 30px;
-    font-size: 16px;
+    border: 2px solid #ffffff;
+    height: var(--btn-h);
+    padding: 0 24px;
+    font-size: var(--btn-fs);
     font-weight: 800;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.3px;
     border-radius: 3px;
     cursor: pointer;
-    box-shadow: 0 5px 16px rgba(0,0,0,0.5);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.55);
     transition: transform 0.1s, background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
   }
   .action-btn:hover { background: var(--btn-red-hover); }
-  .action-btn:active { transform: scale(0.96); }
+  .action-btn:active { transform: scale(0.95); }
   .action-btn.hidden { display: none; }
 
+  /* Dice centered cleanly in either left or right half corridor */
   .dice-box {
     position: absolute;
     top: 50%;
-    transform: translateY(-50%);
+    transform: translate(-50%, -50%);
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: center;
+    gap: 8px;
     z-index: 18;
     pointer-events: none;
   }
-  .dice-box.right-side { right: 16%; }
-  .dice-box.left-side { left: 16%; }
+  .dice-box.right-side { left: calc(75% + var(--bar-w) * 0.25); }
+  .dice-box.left-side  { left: calc(25% - var(--bar-w) * 0.25); }
+  .dice-box.doubles    { gap: 4px; }
 
   .die {
-    width: 44px;
-    height: 44px;
-    border-radius: 8px;
+    width: var(--die-size);
+    height: var(--die-size);
+    border-radius: 6px;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    padding: 6px;
-    gap: 2px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.55), inset 0 2px 2px rgba(255,255,255,0.6);
+    padding: max(3px, calc(var(--die-size) * 0.14));
+    gap: 1px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.55), inset 0 1.5px 2px rgba(255,255,255,0.6);
     transition: opacity 0.2s, transform 0.2s;
+  }
+  .dice-box.doubles .die {
+    width: calc(var(--die-size) * 0.86);
+    height: calc(var(--die-size) * 0.86);
   }
   .die.red-die {
     background: linear-gradient(145deg, #f0382e, #b8120a);
@@ -590,11 +675,11 @@
     border: 1.5px solid #ffffff;
   }
   .die.used {
-    opacity: 0.3;
+    opacity: 0.32;
     transform: scale(0.88);
   }
   .die.rolling {
-    animation: rollShake 0.28s ease-in-out;
+    animation: rollShake 0.26s ease-in-out;
   }
   @keyframes rollShake {
     0% { transform: rotate(0deg) scale(0.9); }
@@ -604,32 +689,39 @@
     100% { transform: rotate(0deg) scale(1); }
   }
   .pip {
-    width: 8px;
-    height: 8px;
+    width: var(--pip-size);
+    height: var(--pip-size);
     border-radius: 50%;
     align-self: center;
     justify-self: center;
+  }
+  .dice-box.doubles .pip {
+    width: max(4px, calc(var(--pip-size) * 0.85));
+    height: max(4px, calc(var(--pip-size) * 0.85));
   }
   .die.red-die .pip { background: #ffffff; }
   .die.white-die .pip { background: #1d1d1d; }
 
   .status-toast {
     position: absolute;
-    bottom: 12px;
+    bottom: 8px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(18, 35, 28, 0.92);
+    background: rgba(16, 33, 26, 0.94);
     border: 1.5px solid rgba(255,255,255,0.22);
     color: #f3f7f4;
-    padding: 6px 16px;
-    border-radius: 20px;
-    font-size: 13px;
+    padding: 5px 14px;
+    border-radius: 18px;
+    font-size: 12px;
     font-weight: 700;
-    z-index: 25;
+    z-index: 26;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.25s;
+    transition: opacity 0.22s;
     white-space: nowrap;
+    max-width: 92%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .status-toast.show { opacity: 1; }
 
@@ -637,13 +729,13 @@
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(10, 22, 17, 0.78);
+    background: rgba(10, 22, 17, 0.8);
     backdrop-filter: blur(4px);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 100;
-    padding: 12px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .modal-backdrop.hidden { display: none; }
 
@@ -652,13 +744,13 @@
     border: 2px solid #356652;
     border-radius: 14px;
     width: 100%;
-    max-width: 620px;
-    padding: 16px 18px;
+    max-width: 600px;
+    padding: 14px 16px;
     box-shadow: 0 20px 50px rgba(0,0,0,0.65);
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    max-height: 94dvh;
+    gap: 12px;
+    max-height: calc(var(--app-h) - 16px);
     overflow-y: auto;
   }
   .modal-header {
@@ -666,76 +758,68 @@
     align-items: center;
     justify-content: space-between;
     border-bottom: 1px solid rgba(255,255,255,0.12);
-    padding-bottom: 10px;
+    padding-bottom: 8px;
   }
   .modal-title {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 800;
     color: #fff;
   }
 
   .bots-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
   }
   .bot-card {
     background: rgba(255,255,255,0.05);
     border: 2px solid rgba(255,255,255,0.14);
     border-radius: 12px;
-    padding: 12px 10px;
+    padding: 10px 8px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 7px;
+    gap: 6px;
     cursor: pointer;
     transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
   }
-  .bot-card:hover {
-    background: rgba(255,255,255,0.09);
-  }
+  .bot-card:hover { background: rgba(255,255,255,0.09); }
   .bot-card.selected {
     border-color: var(--gold);
     background: rgba(245, 197, 66, 0.12);
-    box-shadow: 0 0 18px rgba(245, 197, 66, 0.3);
+    box-shadow: 0 0 16px rgba(245, 197, 66, 0.3);
     transform: translateY(-2px);
   }
   .bot-avatar-lg {
-    width: 92px;
-    height: 92px;
-    border-radius: 12px;
+    width: 84px;
+    height: 84px;
+    border-radius: 11px;
     object-fit: cover;
     border: 2.5px solid rgba(255,255,255,0.85);
     background: #f5e6cc;
     box-shadow: 0 4px 12px rgba(0,0,0,0.4);
   }
-  .bot-card.selected .bot-avatar-lg {
-    border-color: var(--gold);
-  }
-  .bot-card-name {
-    font-size: 16px;
-    font-weight: 800;
-    color: #fff;
-  }
+  .bot-card.selected .bot-avatar-lg { border-color: var(--gold); }
+  .bot-card-name { font-size: 15px; font-weight: 800; color: #fff; }
   .bot-card-diff {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 800;
     background: rgba(0,0,0,0.35);
     color: var(--gold);
-    padding: 3px 9px;
-    border-radius: 12px;
+    padding: 2px 8px;
+    border-radius: 10px;
   }
   .bot-card-desc {
-    font-size: 11.5px;
+    font-size: 11px;
     color: #c7ddd1;
-    line-height: 1.3;
+    line-height: 1.25;
   }
 
   .modal-footer {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
+    gap: 8px;
   }
 
   /* Game Over Modal */
@@ -744,13 +828,13 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 10px;
-    padding: 6px 0;
+    gap: 8px;
+    padding: 4px 0;
   }
   .gameover-avatar {
-    width: 86px;
-    height: 86px;
-    border-radius: 14px;
+    width: 78px;
+    height: 78px;
+    border-radius: 12px;
     object-fit: cover;
     border: 3px solid var(--gold);
     background: #f5e6cc;
@@ -760,14 +844,14 @@
     background: #fff;
     color: #161c18;
     border: 2.5px solid #1e2a23;
-    padding: 8px 14px;
+    padding: 7px 12px;
     border-radius: 8px;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12.5px;
     max-width: 360px;
   }
   .gameover-score {
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--gold);
   }
@@ -791,23 +875,47 @@
     .portrait-hint { display: flex; }
   }
 
-  /* Compact height adjustments for small landscape phones */
-  @media (max-height: 440px) {
-    .topbar { height: 46px; min-height: 46px; padding: 0 6px; }
-    .bot-avatar-sm { width: 32px; height: 32px; }
-    .pill-name { font-size: 12px; }
-    .pill-sub { font-size: 10px; }
-    .top-btn { padding: 5px 8px; font-size: 11.5px; }
-    .stage { padding: 4px 6px; }
-    .board-frame { padding: 5px; gap: 5px; }
-    .bearoff-tray { width: 40px; min-width: 36px; }
-    .center-bar { width: 36px; min-width: 32px; }
-    .die { width: 36px; height: 36px; padding: 5px; }
-    .pip { width: 6px; height: 6px; }
-    .action-btn { padding: 7px 20px; font-size: 14px; }
-    .bot-avatar-lg { width: 68px; height: 68px; }
-    .modal-card { padding: 12px; gap: 10px; }
-    .speech-bubble { top: 44px; font-size: 11.5px; padding: 5px 9px; }
+  /* Compact adjustments for landscape mobile screens */
+  @media (max-height: 480px) {
+    .topbar {
+      height: 42px;
+      min-height: 42px;
+      gap: 4px;
+    }
+    .player-pill { padding: 2px 7px; gap: 5px; border-radius: 7px; }
+    .checker-mini { width: 17px; height: 17px; }
+    .bot-avatar-sm { width: 29px; height: 29px; border-radius: 6px; }
+    .pill-name { font-size: 11.5px; }
+    .diff-badge { font-size: 9px; padding: 1px 4px; }
+    .pill-sub { font-size: 9.5px; }
+    .score-num { font-size: 15px; }
+    .top-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+    .stage {
+      padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+    .board-frame { padding: 4px; gap: 4px; border-radius: 6px; }
+    .speech-bubble { font-size: 11px; padding: 5px 8px; }
+    /* Single-screen fit for modals on landscape phones */
+    .modal-card { padding: 10px 12px; gap: 8px; max-width: 540px; }
+    .modal-header { padding-bottom: 6px; }
+    .modal-title { font-size: 15px; }
+    .bots-grid { gap: 8px; }
+    .bot-card { padding: 7px 6px; gap: 4px; }
+    .bot-avatar-lg { width: 56px; height: 56px; border-radius: 9px; }
+    .bot-card-name { font-size: 13.5px; }
+    .bot-card-diff { font-size: 10px; padding: 1px 6px; }
+    .bot-card-desc { font-size: 10.5px; }
+    .gameover-avatar { width: 58px; height: 58px; }
+    .gameover-quote { font-size: 11.5px; padding: 5px 10px; }
+    .gameover-score { font-size: 13.5px; }
+  }
+
+  /* Extra-narrow screens (e.g. small phones or portrait fallback) */
+  @media (max-width: 600px) {
+    .pill-sub { display: none; }
+    .diff-badge { display: none; }
+    .top-btn { padding: 4px 6px; font-size: 10.5px; }
+    .player-pill { padding: 2px 5px; gap: 4px; }
   }
 </style>
 </head>
@@ -816,7 +924,7 @@
 <div id="app">
   <!-- TOP BAR -->
   <header class="topbar">
-    <div style="display:flex; align-items:center; gap:6px;">
+    <div style="display:flex; align-items:center; gap:5px; min-width:0; flex-shrink:1;">
       <button class="back-btn" id="btnBackHaf" title="HAFTranslate'e Dön" aria-label="HAFTranslate'e Dön">←</button>
       <div class="player-pill" id="playerPill">
       <div class="checker-mini red"></div>
@@ -852,14 +960,16 @@
   </header>
 
   <!-- BOARD STAGE -->
-  <main class="stage">
-    <div class="board-frame">
+  <main class="stage" id="stage">
+    <div class="board-frame" id="boardFrame">
       <!-- Left Bear-Off Tray -->
       <div class="bearoff-tray">
         <div class="tray-half top" id="trayWhite">
+          <div class="tray-chips" id="trayWhiteChips"></div>
           <span class="tray-count" id="trayWhiteCount">0</span>
         </div>
         <div class="tray-half bottom" id="trayRed">
+          <div class="tray-chips" id="trayRedChips"></div>
           <span class="tray-count" id="trayRedCount">0</span>
         </div>
       </div>
@@ -907,14 +1017,14 @@
     </div>
     <div class="bots-grid" id="botsGrid"></div>
     <div class="modal-footer">
-      <button class="action-btn" id="btnStartSelected" style="padding:9px 24px; font-size:15px;">Oyuna Başla</button>
+      <button class="action-btn" id="btnStartSelected" style="height:36px; padding:0 22px; font-size:14px;">Oyuna Başla</button>
     </div>
   </div>
 </div>
 
 <!-- GAME OVER MODAL -->
 <div class="modal-backdrop hidden" id="gameOverModal">
-  <div class="modal-card" style="max-width: 440px;">
+  <div class="modal-card" style="max-width: 420px;">
     <div class="modal-header">
       <div class="modal-title" id="gameOverTitle">Oyun Bitti!</div>
     </div>
@@ -925,7 +1035,7 @@
     </div>
     <div class="modal-footer" style="justify-content:center;">
       <button class="top-btn" id="btnGoSwitch">Rakip Değiştir</button>
-      <button class="action-btn" id="btnGoReplay" style="padding:9px 24px; font-size:15px;">Tekrar Oyna</button>
+      <button class="action-btn" id="btnGoReplay" style="height:36px; padding:0 22px; font-size:14px;">Tekrar Oyna</button>
     </div>
   </div>
 </div>
@@ -938,14 +1048,14 @@
     Daha rahat hamle yapmak için telefonunu yatay çevirebilirsin.
   </div>
   <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
-    <button class="top-btn" id="btnPortraitBack" style="padding:9px 18px; font-size:14px;">← Tercümana Dön</button>
-    <button class="action-btn" id="btnDismissPortrait" style="padding:9px 22px; font-size:14px;">Yine de Devam Et</button>
+    <button class="top-btn" id="btnPortraitBack" style="height:38px; padding:0 18px; font-size:14px;">← Tercümana Dön</button>
+    <button class="action-btn" id="btnDismissPortrait" style="height:38px; padding:0 22px; font-size:14px;">Yine de Devam Et</button>
   </div>
 </div>
 
 <script>
 /* =========================================================
-   BOT PROFILES (EXACT ILLUSTRATED AVATARS EMBEDDED)
+   BOT PROFILES (EXACT ILLUSTRATED AVATARS & CUSTOM QUOTES)
    ========================================================= */
 const BOTS = {
   feyza: {
@@ -1002,6 +1112,81 @@ const BOTS = {
 };
 
 /* =========================================================
+   RESPONSIVE LAYOUT ENGINE (100% FIXED BOARD GEOMETRY)
+   ========================================================= */
+const $ = id => document.getElementById(id);
+
+function syncLayout() {
+  const root = document.documentElement;
+  const vpH = window.visualViewport ? Math.floor(window.visualViewport.height) : window.innerHeight;
+  root.style.setProperty('--app-h', vpH + 'px');
+
+  const stage = $('stage');
+  const frame = $('boardFrame');
+  if (!stage || !frame) return;
+
+  const cs = getComputedStyle(stage);
+  const padL = parseFloat(cs.paddingLeft) || 0;
+  const padR = parseFloat(cs.paddingRight) || 0;
+  const padT = parseFloat(cs.paddingTop) || 0;
+  const padB = parseFloat(cs.paddingBottom) || 0;
+
+  const availW = Math.max(240, stage.clientWidth - padL - padR);
+  const availH = Math.max(200, stage.clientHeight - padT - padB);
+
+  // Maintain PlayOK-faithful yet big-finger-friendly aspect ratio:
+  // On wide 20:9 mobile landscape, cap width at ~1.92x height (keeps ~45px wide columns + edge-swipe protection).
+  // On portrait fallback, cap height at ~1.12x width so triangles stay crisp.
+  let boardW, boardH;
+  if (availW >= availH) {
+    boardH = Math.min(availH, 680);
+    boardW = Math.min(availW, Math.round(boardH * 1.92), 1040);
+  } else {
+    boardW = Math.min(availW, 680);
+    boardH = Math.min(availH, Math.round(boardW * 1.12));
+  }
+
+  frame.style.width = boardW + 'px';
+  frame.style.height = boardH + 'px';
+
+  const framePad = (vpH <= 480) ? 4 : 6;
+  const innerH = Math.max(160, boardH - framePad * 2);
+  const trayW = Math.round(Math.max(28, Math.min(48, innerH * 0.105)));
+  const barW = Math.round(Math.max(28, Math.min(46, innerH * 0.105)));
+  const fieldW = Math.max(180, boardW - framePad * 2 - trayW - framePad - barW);
+  const pointW = fieldW / 12;
+
+  // CRITICAL: 5 checkers MUST fit in <= 84% of a single half-row height,
+  // leaving a guaranteed 16% central corridor for the dice & red action button!
+  const halfH = innerH / 2;
+  const maxByHeight = (halfH * 0.84 - 4) / 5;
+  const maxByWidth = pointW * 0.86;
+  const checkerSize = Math.max(14, Math.floor(Math.min(maxByHeight, maxByWidth, 52)));
+  const barCheckerSize = Math.max(14, Math.floor(Math.min(checkerSize, barW - 6, (halfH - 16) / 3)));
+
+  // Bear-off tray: 15 chips MUST fit cleanly inside each half without overflow
+  const trayChipsH = Math.max(50, (innerH - 14) / 2 - 22);
+  const trayChipH = Math.max(2, Math.min(9, Math.floor((trayChipsH - 14) / 15)));
+
+  // Dice & Center button scaled to the clear middle corridor
+  const corridorH = Math.max(28, innerH - 10 * checkerSize - 8);
+  const dieSize = Math.max(24, Math.min(44, Math.floor(Math.min(corridorH * 0.92, fieldW * 0.068))));
+  const pipSize = Math.max(4, Math.round(dieSize * 0.175));
+  const btnH = Math.max(28, Math.min(42, Math.floor(corridorH * 0.92)));
+  const btnFs = Math.max(12, Math.min(16, Math.round(btnH * 0.42)));
+
+  root.style.setProperty('--tray-w', trayW + 'px');
+  root.style.setProperty('--bar-w', barW + 'px');
+  root.style.setProperty('--checker-size', checkerSize + 'px');
+  root.style.setProperty('--bar-checker-size', barCheckerSize + 'px');
+  root.style.setProperty('--tray-chip-h', trayChipH + 'px');
+  root.style.setProperty('--die-size', dieSize + 'px');
+  root.style.setProperty('--pip-size', pipSize + 'px');
+  root.style.setProperty('--btn-h', btnH + 'px');
+  root.style.setProperty('--btn-fs', btnFs + 'px');
+}
+
+/* =========================================================
    WEB AUDIO SYNTH (LIGHTWEIGHT BACKGAMMON SOUNDS)
    ========================================================= */
 let soundEnabled = true;
@@ -1013,9 +1198,13 @@ function ensureAudio() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) audioCtx = new Ctx();
   }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
   return audioCtx;
 }
+
+document.addEventListener('pointerdown', () => { ensureAudio(); }, { passive: true });
 
 function playSound(type) {
   const ctx = ensureAudio();
@@ -1094,6 +1283,28 @@ function rollFairDie() {
 }
 
 /* =========================================================
+   SESSION TIMER MANAGER (PREVENTS STALE BOT TIMERS & RACES)
+   ========================================================= */
+let sessionToken = 0;
+const activeTimers = new Set();
+
+function clearGameTimers() {
+  sessionToken++;
+  activeTimers.forEach(t => clearTimeout(t));
+  activeTimers.clear();
+}
+
+function scheduleGame(fn, ms) {
+  const myToken = sessionToken;
+  const id = setTimeout(() => {
+    activeTimers.delete(id);
+    if (myToken === sessionToken) fn();
+  }, ms);
+  activeTimers.add(id);
+  return id;
+}
+
+/* =========================================================
    GAME STATE & RULES (TURKISH BACKGAMMON)
    Red (Player)  = +1, moves 24 -> 1, Home = 1..6,  Bar = 25, Off = 0
    White (Bot)   = -1, moves 1 -> 24, Home = 19..24, Bar = 0,  Off = 25
@@ -1109,8 +1320,9 @@ let state = {
   offRed: 0,
   offWhite: 0,
   turn: RED,          // RED or WHITE
-  phase: 'idle',      // 'idle' | 'roll' | 'move' | 'bot_thinking' | 'gameover'
-  dice: [],           // e.g. [5, 2] or [4, 4, 4, 4]
+  diceOwner: RED,     // Owner of currently displayed dice
+  phase: 'idle',      // 'idle' | 'roll' | 'move' | 'turn_ending' | 'bot_thinking' | 'gameover'
+  dice: [],
   diceDisplay: [],    // [{val, used}]
   selectedFrom: null, // 1..24 or 'bar'
   turnHistory: [],    // undo stack within player's turn
@@ -1249,10 +1461,8 @@ function applySingleMove(pos, player, move) {
   return next;
 }
 
-// Generate all legal full-turn sequences respecting max-dice & higher-die rules
 function generateLegalSequences(pos, player, remainingDice) {
   const results = [];
-  const uniqueDice = [...new Set(remainingDice)];
 
   function dfs(curPos, remDice, seq) {
     let anyMove = false;
@@ -1283,7 +1493,7 @@ function generateLegalSequences(pos, player, remainingDice) {
   for (const r of results) if (r.seq.length > maxLen) maxLen = r.seq.length;
   let filtered = results.filter(r => r.seq.length === maxLen);
 
-  // Backgammon rule: if only 1 of 2 different dice can be played, must play the higher die
+  // If only 1 of 2 different dice can be played, must play the higher die
   if (maxLen === 1 && remainingDice.length === 2 && remainingDice[0] !== remainingDice[1]) {
     const maxDie = Math.max(remainingDice[0], remainingDice[1]);
     const withHigh = filtered.filter(r => r.seq[0].die === maxDie);
@@ -1292,23 +1502,20 @@ function generateLegalSequences(pos, player, remainingDice) {
   return filtered;
 }
 
-// For player Select & Tap: find all valid targets from a selected source (supports chained multi-die taps!)
 function getValidTargetsForSource(from) {
   const pos = clonePos(state);
   const seqs = generateLegalSequences(pos, RED, state.dice);
   if (seqs.length === 0 || seqs[0].seq.length === 0) return [];
 
-  const targetMap = new Map(); // targetKey -> { to, steps: [move, ...] }
+  const targetMap = new Map();
 
   for (const r of seqs) {
     if (r.seq[0].from !== from) continue;
-    // Direct 1-step move
     const m0 = r.seq[0];
     const key0 = String(m0.to);
     if (!targetMap.has(key0)) {
       targetMap.set(key0, { to: m0.to, steps: [m0] });
     }
-    // Chained moves of the SAME checker in this sequence
     let curLoc = m0.to;
     const chain = [m0];
     for (let k = 1; k < r.seq.length; k++) {
@@ -1351,14 +1558,12 @@ function calcPips(pos) {
    BOT AI EVALUATION (Feyza 8/10, Taha 9/10, Aras 10/10)
    ========================================================= */
 function evaluatePosition(pos, botLevel) {
-  // Higher score is better for WHITE (Bot)
   if (pos.offWhite === 15) return pos.offRed === 0 ? 100000 : 80000;
   if (pos.offRed === 15) return -100000;
 
   const pips = calcPips(pos);
   let score = (pips.red - pips.white) * 1.15;
 
-  // Check if race (no contact)
   let highestRed = 0, lowestWhite = 25;
   for (let i = 1; i <= 24; i++) {
     if (pos.board[i] > 0) highestRed = Math.max(highestRed, i);
@@ -1368,14 +1573,12 @@ function evaluatePosition(pos, botLevel) {
   if (pos.barWhite > 0) lowestWhite = 0;
   const isRace = lowestWhite > highestRed;
 
-  // Bar penalties & bonuses
   score -= pos.barWhite * 42;
   score += pos.barRed * (botLevel >= 9 ? 40 : 34);
   score += pos.offWhite * 18;
   score -= pos.offRed * 16;
 
   if (isRace) {
-    // Pure race: minimize wasted pips and maximize bear-off efficiency
     for (let i = 19; i <= 24; i++) {
       if (pos.board[i] < 0) {
         const cnt = -pos.board[i];
@@ -1386,7 +1589,6 @@ function evaluatePosition(pos, botLevel) {
     return score;
   }
 
-  // Made points, primes, anchors, and blots
   let whiteConsec = 0;
   let maxWhitePrime = 0;
   let whiteHomePoints = 0;
@@ -1395,7 +1597,6 @@ function evaluatePosition(pos, botLevel) {
   for (let i = 1; i <= 24; i++) {
     const v = pos.board[i];
     if (v <= -2) {
-      // White made point
       whiteConsec++;
       if (whiteConsec > maxWhitePrime) maxWhitePrime = whiteConsec;
       let ptVal = 7;
@@ -1403,22 +1604,20 @@ function evaluatePosition(pos, botLevel) {
         whiteHomePoints++;
         ptVal = (i === 20 || i === 21 || i === 19) ? 14 : 11;
       } else if (i === 18) {
-        ptVal = 13; // Bar point
+        ptVal = 13;
       } else if (i >= 4 && i <= 6) {
-        ptVal = 11; // Anchor in Red's home
+        ptVal = 11;
       }
       score += ptVal;
-      if (-v > 4) score -= (-v - 4) * 3.5; // Avoid over-stacking
+      if (-v > 4) score -= (-v - 4) * 3.5;
     } else {
       whiteConsec = 0;
       if (v === -1) {
-        // White blot: check direct shot danger from Red
         let danger = 0;
         if (pos.barRed > 0 && i >= 19) danger += 14;
         for (let d = 1; d <= 6; d++) {
-          if (i + d <= 24 && pos.board[i + d] > 0) danger += (d <= 6 ? 7 : 0);
+          if (i + d <= 24 && pos.board[i + d] > 0) danger += 7;
         }
-        // Extra penalty if blot is far from home or Red has strong home board
         const distPenalty = (25 - i) * 0.45;
         score -= (danger > 0 ? (14 + danger * 1.6 + distPenalty) : (4 + distPenalty * 0.3));
       }
@@ -1427,22 +1626,15 @@ function evaluatePosition(pos, botLevel) {
     if (v >= 2) {
       if (i >= 1 && i <= 6) redHomePoints++;
     } else if (v === 1) {
-      // Red blot is good for White if White can reach it
       score += 5;
     }
   }
 
-  // Prime bonus
   if (maxWhitePrime >= 3) score += maxWhitePrime * (botLevel >= 9 ? 9 : 7);
   if (maxWhitePrime >= 5) score += 22;
 
-  // Trap Red on the bar against White's home board
-  if (pos.barRed > 0) {
-    score += whiteHomePoints * 8.5;
-  }
-  if (pos.barWhite > 0) {
-    score -= redHomePoints * 9.5;
-  }
+  if (pos.barRed > 0) score += whiteHomePoints * 8.5;
+  if (pos.barWhite > 0) score -= redHomePoints * 9.5;
 
   return score;
 }
@@ -1458,7 +1650,6 @@ function chooseBotTurn(pos, dice, botLevel) {
   const seqs = generateLegalSequences(pos, WHITE, dice);
   if (seqs.length === 0 || seqs[0].seq.length === 0) return null;
 
-  // Deduplicate by final board signature
   const uniqueMap = new Map();
   for (const r of seqs) {
     const sig = r.finalPos.board.join(',') + '|' + r.finalPos.barRed + '|' + r.finalPos.barWhite + '|' + r.finalPos.offWhite;
@@ -1466,7 +1657,6 @@ function chooseBotTurn(pos, dice, botLevel) {
   }
   const candidates = Array.from(uniqueMap.values());
 
-  // Score all candidates with 1-ply
   const scored = candidates.map(c => ({
     cand: c,
     score: evaluatePosition(c.finalPos, botLevel)
@@ -1474,7 +1664,6 @@ function chooseBotTurn(pos, dice, botLevel) {
   scored.sort((a, b) => b.score - a.score);
 
   if (botLevel === 8) {
-    // Feyza (8/10): strong, occasionally picks 2nd best if very close
     if (scored.length > 1 && (scored[0].score - scored[1].score) < 6 && Math.random() < 0.25) {
       return scored[1].cand;
     }
@@ -1482,7 +1671,6 @@ function chooseBotTurn(pos, dice, botLevel) {
   }
 
   if (botLevel === 9) {
-    // Taha (9/10): always picks best 1-ply
     return scored[0].cand;
   }
 
@@ -1498,7 +1686,6 @@ function chooseBotTurn(pos, dice, botLevel) {
       if (oppSeqs.length === 0 || oppSeqs[0].seq.length === 0) {
         expected += pair.weight * item.score;
       } else {
-        // Red wants to MINIMIZE White's score
         let worstForWhite = Infinity;
         for (const o of oppSeqs) {
           const val = evaluatePosition(o.finalPos, 10);
@@ -1519,8 +1706,6 @@ function chooseBotTurn(pos, dice, botLevel) {
 /* =========================================================
    UI RENDERING & SPEECH BUBBLES
    ========================================================= */
-const $ = id => document.getElementById(id);
-
 function showBubble(category) {
   const bot = BOTS[state.currentBotId];
   const pool = bot.lines[category];
@@ -1530,7 +1715,7 @@ function showBubble(category) {
   el.textContent = `${bot.name.toUpperCase()}: "${text}"`;
   el.classList.add('show');
   clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => el.classList.remove('show'), 4200);
+  bubbleTimer = setTimeout(() => el.classList.remove('show'), 4000);
 }
 
 function showToast(msg) {
@@ -1554,9 +1739,6 @@ function buildBoardDOM() {
     row.innerHTML = '';
     cfg.points.forEach((ptNum, idx) => {
       const div = document.createElement('div');
-      // PlayOK exact color alternation:
-      // Top row: idx 0,2,4 = red; idx 1,3,5 = khaki
-      // Bottom row: idx 0,2,4 = khaki; idx 1,3,5 = red
       const isRedTri = (cfg.pos === 'top') ? (idx % 2 === 0) : (idx % 2 === 1);
       div.className = `point ${cfg.pos} ${isRedTri ? 'tri-red' : 'tri-khaki'}`;
       div.dataset.point = ptNum;
@@ -1591,7 +1773,6 @@ function createDieElement(val, used, isRedDie, rolling) {
 }
 
 function render(rollingAnim = false) {
-  // Top bar info
   const bot = BOTS[state.currentBotId];
   $('botAvatarSm').src = bot.avatar;
   $('botNameSm').textContent = bot.name;
@@ -1608,7 +1789,6 @@ function render(rollingAnim = false) {
 
   $('btnUndo').disabled = !(state.turn === RED && state.phase === 'move' && state.turnHistory.length > 0);
 
-  // Selectable sources & valid targets
   const selectable = getSelectableSources();
   const targets = (state.selectedFrom !== null) ? getValidTargetsForSource(state.selectedFrom) : [];
   const targetSet = new Set(targets.map(t => String(t.to)));
@@ -1619,7 +1799,6 @@ function render(rollingAnim = false) {
     const col = el.querySelector('.checkers-col');
     col.innerHTML = '';
 
-    // Remove old target dot
     const oldDot = el.querySelector('.target-dot');
     if (oldDot) oldDot.remove();
 
@@ -1639,13 +1818,12 @@ function render(rollingAnim = false) {
     for (let i = 0; i < visibleCount; i++) {
       const ch = document.createElement('div');
       ch.className = `checker ${color}`;
-      const isTopOfStack = (el.classList.contains('top') ? i === visibleCount - 1 : i === 0);
-      if (count > 5 && isTopOfStack) {
+      const isInnermost = (el.classList.contains('top') ? i === visibleCount - 1 : i === 0);
+      if (count > 5 && isInnermost) {
         ch.innerHTML = `<span class="checker-badge">${count}</span>`;
       }
-      if (isSel && isTopOfStack) ch.classList.add('selected-checker');
-      if (state.lastMovedTo === pt && isTopOfStack) ch.classList.add('last-moved');
-      if (visibleCount === 5) ch.style.margin = '-2px 0';
+      if (isSel && isInnermost) ch.classList.add('selected-checker');
+      if (state.lastMovedTo === pt && isInnermost) ch.classList.add('last-moved');
       col.appendChild(ch);
     }
 
@@ -1656,58 +1834,59 @@ function render(rollingAnim = false) {
     }
   });
 
-  // Render Bars
+  // Render Bars (capped at 3 visible checkers + badge so center bar stays 100% locked)
   const barRedEl = $('barRed');
   barRedEl.innerHTML = '';
   barRedEl.classList.toggle('selectable', selectable.has('bar'));
   barRedEl.classList.toggle('selected', state.selectedFrom === 'bar');
-  for (let i = 0; i < Math.min(state.barRed, 4); i++) {
+  const visBarRed = Math.min(state.barRed, 3);
+  for (let i = 0; i < visBarRed; i++) {
     const ch = document.createElement('div');
     ch.className = 'checker red';
-    ch.style.width = '86%';
-    if (state.barRed > 4 && i === 3) ch.innerHTML = `<span class="checker-badge">${state.barRed}</span>`;
-    if (state.selectedFrom === 'bar' && i === Math.min(state.barRed, 4) - 1) ch.classList.add('selected-checker');
+    if (state.barRed > 3 && i === visBarRed - 1) ch.innerHTML = `<span class="checker-badge">${state.barRed}</span>`;
+    if (state.selectedFrom === 'bar' && i === visBarRed - 1) ch.classList.add('selected-checker');
     barRedEl.appendChild(ch);
   }
 
   const barWhiteEl = $('barWhite');
   barWhiteEl.innerHTML = '';
-  for (let i = 0; i < Math.min(state.barWhite, 4); i++) {
+  const visBarWhite = Math.min(state.barWhite, 3);
+  for (let i = 0; i < visBarWhite; i++) {
     const ch = document.createElement('div');
     ch.className = 'checker white';
-    ch.style.width = '86%';
-    if (state.barWhite > 4 && i === 3) ch.innerHTML = `<span class="checker-badge">${state.barWhite}</span>`;
+    if (state.barWhite > 3 && i === visBarWhite - 1) ch.innerHTML = `<span class="checker-badge">${state.barWhite}</span>`;
     barWhiteEl.appendChild(ch);
   }
 
   // Render Bear-Off Trays
-  const trayRed = $('trayRed');
-  trayRed.querySelectorAll('.tray-chip').forEach(n => n.remove());
+  const trayRedChips = $('trayRedChips');
+  trayRedChips.innerHTML = '';
   for (let i = 0; i < state.offRed; i++) {
     const chip = document.createElement('div');
     chip.className = 'tray-chip red';
-    trayRed.appendChild(chip);
+    trayRedChips.appendChild(chip);
   }
   $('trayRedCount').textContent = state.offRed;
-  trayRed.classList.toggle('valid-target', targetSet.has('off'));
+  $('trayRed').classList.toggle('valid-target', targetSet.has('off'));
 
-  const trayWhite = $('trayWhite');
-  trayWhite.querySelectorAll('.tray-chip').forEach(n => n.remove());
+  const trayWhiteChips = $('trayWhiteChips');
+  trayWhiteChips.innerHTML = '';
   for (let i = 0; i < state.offWhite; i++) {
     const chip = document.createElement('div');
     chip.className = 'tray-chip white';
-    trayWhite.appendChild(chip);
+    trayWhiteChips.appendChild(chip);
   }
   $('trayWhiteCount').textContent = state.offWhite;
 
-  // Render Dice
+  // Render Dice (stays on its true owner's side with its true color!)
   const diceBox = $('diceBox');
   diceBox.innerHTML = '';
   if (state.diceDisplay.length > 0 && state.phase !== 'idle') {
-    diceBox.className = `dice-box ${state.turn === RED ? 'right-side' : 'left-side'}`;
+    const sideClass = (state.diceOwner === RED) ? 'right-side' : 'left-side';
+    const dblClass = (state.diceDisplay.length === 4) ? ' doubles' : '';
+    diceBox.className = `dice-box ${sideClass}${dblClass}`;
     state.diceDisplay.forEach((d, idx) => {
-      // Show 1st die red, 2nd die white when player rolls; white when bot rolls
-      const isRedDie = state.turn === RED && idx === 0;
+      const isRedDie = (state.diceOwner === RED) && (idx === 0 || state.diceDisplay.length === 4 && idx < 2);
       diceBox.appendChild(createDieElement(d.val, d.used, isRedDie, rollingAnim));
     });
   }
@@ -1729,12 +1908,14 @@ function render(rollingAnim = false) {
    GAME FLOW & INTERACTION
    ========================================================= */
 function startNewGame(keepScores = true) {
+  clearGameTimers();
   state.board = createInitialBoard();
   state.barRed = 0;
   state.barWhite = 0;
   state.offRed = 0;
   state.offWhite = 0;
   state.turn = RED;
+  state.diceOwner = RED;
   state.phase = 'roll';
   state.dice = [];
   state.diceDisplay = [];
@@ -1766,10 +1947,9 @@ function rollForPlayer() {
   playSound('dice');
   const d1 = rollFairDie();
   const d2 = rollFairDie();
+  state.diceOwner = RED;
   state.dice = (d1 === d2) ? [d1, d1, d1, d1] : [d1, d2];
-  state.diceDisplay = (d1 === d2)
-    ? [{val: d1, used: false}, {val: d1, used: false}, {val: d1, used: false}, {val: d1, used: false}]
-    : [{val: d1, used: false}, {val: d2, used: false}];
+  state.diceDisplay = state.dice.map(v => ({ val: v, used: false }));
   state.phase = 'move';
   state.selectedFrom = null;
   state.turnHistory = [];
@@ -1779,12 +1959,13 @@ function rollForPlayer() {
 
   const seqs = generateLegalSequences(clonePos(state), RED, state.dice);
   if (seqs.length === 0 || seqs[0].seq.length === 0) {
+    state.phase = 'turn_ending';
+    render();
     showToast(`Zar: ${d1}-${d2} | Oynanacak hamle yok, sıra rakipte.`);
-    setTimeout(() => endPlayerTurn(), 1300);
+    scheduleGame(() => endPlayerTurn(), 1250);
     return;
   }
 
-  // Auto-select bar if Red has hit checkers
   if (state.barRed > 0) {
     state.selectedFrom = 'bar';
     render();
@@ -1794,7 +1975,6 @@ function rollForPlayer() {
 function handlePointClick(pt) {
   if (state.turn !== RED || state.phase !== 'move') return;
 
-  // If a source is already selected and user tapped a valid target -> execute move(s)
   if (state.selectedFrom !== null) {
     const targets = getValidTargetsForSource(state.selectedFrom);
     const chosen = targets.find(t => String(t.to) === String(pt));
@@ -1804,7 +1984,6 @@ function handlePointClick(pt) {
     }
   }
 
-  // Otherwise select/deselect source
   const selectable = getSelectableSources();
   if (selectable.has(pt)) {
     state.selectedFrom = (state.selectedFrom === pt) ? null : pt;
@@ -1816,7 +1995,6 @@ function handlePointClick(pt) {
 }
 
 function executePlayerSteps(steps) {
-  // Save snapshot for Undo
   state.turnHistory.push({
     pos: clonePos(state),
     dice: state.dice.slice(),
@@ -1839,11 +2017,9 @@ function executePlayerSteps(steps) {
     if (m.to === 'off') anyBearOff = true;
     state.lastMovedTo = (m.to === 'off') ? null : m.to;
 
-    // Remove used die
     const idx = state.dice.indexOf(m.die);
     if (idx !== -1) state.dice.splice(idx, 1);
 
-    // Mark display die used
     const disp = state.diceDisplay.find(d => d.val === m.die && !d.used);
     if (disp) disp.used = true;
   }
@@ -1859,24 +2035,24 @@ function executePlayerSteps(steps) {
     playSound('move');
   }
 
-  // Check Win
   if (state.offRed === 15) {
     finishGame(RED);
     return;
   }
 
-  // Check remaining moves
   if (state.dice.length === 0) {
+    state.phase = 'turn_ending';
     render();
-    setTimeout(() => endPlayerTurn(), 420);
+    scheduleGame(() => endPlayerTurn(), 400);
     return;
   }
 
   const seqs = generateLegalSequences(clonePos(state), RED, state.dice);
   if (seqs.length === 0 || seqs[0].seq.length === 0) {
+    state.phase = 'turn_ending';
     render();
     showToast('Kalan zar oynanamıyor, sıra rakipte.');
-    setTimeout(() => endPlayerTurn(), 1000);
+    scheduleGame(() => endPlayerTurn(), 1000);
     return;
   }
 
@@ -1906,7 +2082,7 @@ function endPlayerTurn() {
   state.selectedFrom = null;
   state.turnHistory = [];
   render();
-  setTimeout(runBotTurn, 600);
+  scheduleGame(runBotTurn, 520);
 }
 
 function runBotTurn() {
@@ -1915,6 +2091,7 @@ function runBotTurn() {
   const d1 = rollFairDie();
   const d2 = rollFairDie();
   const dice = (d1 === d2) ? [d1, d1, d1, d1] : [d1, d2];
+  state.diceOwner = WHITE;
   state.dice = dice.slice();
   state.diceDisplay = dice.map(v => ({ val: v, used: false }));
   state.lastMovedTo = null;
@@ -1925,19 +2102,18 @@ function runBotTurn() {
   }
 
   const bot = BOTS[state.currentBotId];
-  setTimeout(() => {
+  scheduleGame(() => {
     const chosen = chooseBotTurn(clonePos(state), dice, bot.level);
     if (!chosen || chosen.seq.length === 0) {
       showToast(`${bot.name} (${d1}-${d2}) hamle yapamadı. Sıra sende!`);
-      setTimeout(() => {
+      scheduleGame(() => {
         state.turn = RED;
         state.phase = 'roll';
         render();
-      }, 1100);
+      }, 1050);
       return;
     }
 
-    // Animate bot steps one by one
     let stepIdx = 0;
     let botHitPlayer = false;
 
@@ -1948,11 +2124,11 @@ function runBotTurn() {
           finishGame(WHITE);
           return;
         }
-        setTimeout(() => {
+        scheduleGame(() => {
           state.turn = RED;
           state.phase = 'roll';
           render();
-        }, 420);
+        }, 400);
         return;
       }
 
@@ -1973,14 +2149,15 @@ function runBotTurn() {
       else playSound('move');
 
       render();
-      setTimeout(doNextBotStep, 430);
+      scheduleGame(doNextBotStep, 420);
     }
 
     doNextBotStep();
-  }, 550);
+  }, 520);
 }
 
 function finishGame(winner) {
+  clearGameTimers();
   state.phase = 'gameover';
   const bot = BOTS[state.currentBotId];
   const isMars = (winner === RED) ? (state.offWhite === 0) : (state.offRed === 0);
@@ -2003,7 +2180,7 @@ function finishGame(winner) {
   $('gameOverAvatar').src = bot.avatar;
   $('gameOverScore').textContent = `Skor: Sen ${state.scores.player} - ${state.scores.bot} ${bot.name}`;
   render();
-  setTimeout(() => $('gameOverModal').classList.remove('hidden'), 350);
+  scheduleGame(() => $('gameOverModal').classList.remove('hidden'), 350);
 }
 
 /* =========================================================
@@ -2059,7 +2236,10 @@ $('btnGoSwitch').addEventListener('click', () => {
   openOpponentModal();
 });
 $('speechBubble').addEventListener('click', () => $('speechBubble').classList.remove('show'));
-$('btnDismissPortrait').addEventListener('click', () => $('portraitHint').classList.add('dismissed'));
+$('btnDismissPortrait').addEventListener('click', () => {
+  $('portraitHint').classList.add('dismissed');
+  syncLayout();
+});
 function returnToHaf() {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage('haf-close-tavla', '*');
@@ -2070,10 +2250,19 @@ function returnToHaf() {
 $('btnBackHaf').addEventListener('click', returnToHaf);
 $('btnPortraitBack').addEventListener('click', returnToHaf);
 
+window.addEventListener('resize', syncLayout);
+window.addEventListener('orientationchange', () => setTimeout(syncLayout, 120));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncLayout);
+}
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(syncLayout).observe($('stage'));
+}
 
 buildBoardDOM();
 state.board = createInitialBoard();
 renderBotsModal();
+syncLayout();
 render();
 </script>
 </body>

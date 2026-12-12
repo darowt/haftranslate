@@ -1,4 +1,4 @@
-const CACHE_NAME = 'haftranslate-v3.0-tavla';
+const CACHE_NAME = 'haftranslate-v3.0-tavla-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
